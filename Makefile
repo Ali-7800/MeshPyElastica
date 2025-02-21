@@ -35,28 +35,28 @@ pre-commit-install:
 .PHONY: black
 black:
 	poetry run black --version
-	poetry run black --config pyproject.toml --required-version 21.12b0 elastica tests examples
+	poetry run black --config pyproject.toml --required-version 22.12.0 mesh_pyelastica tests examples
 
 .PHONY: black-check
 black-check:
 	poetry run black --version
-	poetry run black --diff --check --config pyproject.toml elastica tests examples
+	poetry run black --diff --check --config pyproject.toml mesh_pyelastica tests examples
 
 .PHONY: flake8
 flake8:
 	poetry run flake8 --version
-	poetry run flake8 elastica tests
+	poetry run flake8 mesh_pyelastica tests
 
 .PHONY: autoflake8-check
 autoflake8-check:
 	poetry run autoflake8 --version
-	poetry run autoflake8 $(AUTOFLAKE8_ARGS) elastica tests examples
-	poetry run autoflake8 --check $(AUTOFLAKE8_ARGS) elastica tests examples
+	poetry run autoflake8 $(AUTOFLAKE8_ARGS) mesh_pyelastica tests examples
+	poetry run autoflake8 --check $(AUTOFLAKE8_ARGS) mesh_pyelastica tests examples
 
 .PHONY: autoflake8-format
 autoflake8-format:
 	poetry run autoflake8 --version
-	poetry run autoflake8 --in-place $(AUTOFLAKE8_ARGS) elastica tests examples
+	poetry run autoflake8 --in-place $(AUTOFLAKE8_ARGS) mesh_pyelastica tests examples
 
 .PHONY: format-codestyle
 format-codestyle: black flake8
@@ -67,11 +67,11 @@ test:
 
 .PHONY: test_coverage
 test_coverage:
-	NUMBA_DISABLE_JIT=1 poetry run pytest --cov=elastica
+	NUMBA_DISABLE_JIT=1 poetry run pytest --cov=mesh_pyelastica
 
 .PHONY: test_coverage_xml
 test_coverage_xml:
-	NUMBA_DISABLE_JIT=1 poetry run pytest --cov=elastica --cov-report=xml
+	NUMBA_DISABLE_JIT=1 poetry run pytest --cov=mesh_elastica --cov-report=xml
 
 .PHONY: check-codestyle
 check-codestyle: black-check flake8 autoflake8-check
