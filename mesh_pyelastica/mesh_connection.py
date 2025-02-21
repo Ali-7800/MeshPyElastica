@@ -6,12 +6,13 @@ from elastica._rotations import _skew_symmetrize
 from elastica import FreeJoint
 import numpy as np
 
+
 class MeshRigidBodyRodFreeJoint(FreeJoint):
     """
     This class creates a free joint between a mesh rigid body and rod at a point offset from
     the center of mass of the rigid body. This joints constrains the relative movement between
     one rod node and a point fixed with respect to the rigid body's frame of reference by applying
-    restoring forces. 
+    restoring forces.
 
 
     Attributes
@@ -75,15 +76,19 @@ class MeshRigidBodyRodFreeJoint(FreeJoint):
 
         """
 
-        for k,index_2 in enumerate(index_two):
+        for k, index_2 in enumerate(index_two):
             current_point_position = np.zeros((3,))
             current_point_velocity = np.zeros((3,))
             system_two_omega_collection_skew = _skew_symmetrize(
                 system_two.omega_collection
             )
             for i in range(3):
-                current_point_position[i] += system_two.position_collection[i, index_2] #com
-                current_point_velocity[i] += system_two.velocity_collection[i, index_2] #com
+                current_point_position[i] += system_two.position_collection[
+                    i, index_2
+                ]  # com
+                current_point_velocity[i] += system_two.velocity_collection[
+                    i, index_2
+                ]  # com
                 for j in range(3):
                     current_point_position[i] += (
                         self.distance_to_point_from_center[k]
@@ -110,9 +115,13 @@ class MeshRigidBodyRodFreeJoint(FreeJoint):
 
             total_force = elastic_force + damping_force
             system_one.external_forces[..., index_one[k]] += total_force
-            system_two.external_forces[..., index_2] -= total_force 
-            system_two.external_torques[..., index_2] += self.distance_to_point_from_center[k] * np.cross(system_two.director_collection[..., index_2]@ self.direction_to_point_from_center[k],total_force,) #rxF
+            system_two.external_forces[..., index_2] -= total_force
+            system_two.external_torques[
+                ..., index_2
+            ] += self.distance_to_point_from_center[k] * np.cross(
+                system_two.director_collection[..., index_2]
+                @ self.direction_to_point_from_center[k],
+                total_force,
+            )  # rxF
 
         return
-
-    
