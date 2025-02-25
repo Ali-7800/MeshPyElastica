@@ -29,7 +29,7 @@ install_with_new_dependency:
 
 .PHONY: pre-commit-install
 pre-commit-install:
-	poetry run pre-commit install
+	poetry run pre-commit install --allow-missing-config
 
 #* Formatters
 .PHONY: black
