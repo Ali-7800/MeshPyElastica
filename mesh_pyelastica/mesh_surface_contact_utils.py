@@ -6,6 +6,7 @@ from elastica.contact_utils import (
 from elastica._linalg import (
     _batch_dot,
     _batch_norm,
+    _batch_matvec,
 )
 from mesh_pyelastica.mesh_surface_integrator import BoundaryError
 
@@ -116,7 +117,7 @@ def _find_faces_from_3D_grid(
     face_idx_array = face_idx_array.astype(int)
     return position_idx_array, face_idx_array, element_position
 
-
+@njit(cache=True)
 def _batch_sphere_triangle_intersection_check(
     sphere_centers,
     sphere_radii,
@@ -200,3 +201,19 @@ def _batch_sphere_triangle_intersection_check(
         > surface_tol
     )[0]
     return no_intersection_idx, distance_from_triangle_plane
+
+
+@njit(cache=True)
+def _batch_cylinder_triangle_intersection_check(cylinder_centers,cylinder_directors,cylinder_lengths,triangle_vertex_A,triangle_vertex_B,triangle_vertex_C):
+    
+    #transfor to cylinder's frame
+    triangle_vertex_A_in_cylinder_frame = _batch_matvec(cylinder_directors,(triangle_vertex_A-cylinder_centers))
+    triangle_vertex_B_in_cylinder_frame = _batch_matvec(cylinder_directors,(triangle_vertex_B-cylinder_centers))
+    triangle_vertex_C_in_cylinder_frame = _batch_matvec(cylinder_directors,(triangle_vertex_C-cylinder_centers))
+
+    #sort cylinders by z coordinate (cylinder tangent direction)
+    pass
+
+@njit(cache=True)
+def _batch_rectanglular_prisim_triangle_intersection_check(cylinder_centers,cylinder_directors,cylinder_lengths,triangle_vertex_A,triangle_vertex_B,triangle_vertex_C):
+    pass
