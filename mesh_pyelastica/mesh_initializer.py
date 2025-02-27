@@ -3,21 +3,13 @@ __doc__ = """ Mesh Initializer using Pyvista """
 import pyvista as pv
 import numpy as np
 
-
 class Mesh:
     """
-    This Mesh Initializer class uses pyvista to import mesh files in the
-    STL or OBJ file formats and initializes the necessary mesh information.
+    This is the base class for mesh initializers.
 
-    How to initialize a mesh?
-    -------------------------
-
-    mesh = Mesh(r"<filepath>")
-
-    Notes:
-    ------
-
-    - Please be sure to add .stl / .obj at the end of the filepath, if already present, ignore.
+    Notes
+    -----
+    Every new mesh initializer class must be derived from the Mesh class.
 
     Attributes:
     -----------
@@ -78,7 +70,7 @@ class Mesh:
     """
 
     def __init__(self, filepath: str) -> None:
-        self.mesh = pv.read(filepath)
+        self.mesh = pv.PolyData() #empty mesh
         self.orientation_cube = pv.Cube()
         self.mesh_update()
 
@@ -240,4 +232,44 @@ class Mesh:
         """
         self.mesh = self.mesh.rotate_vector(axis, angle)
         self.orientation_cube = self.orientation_cube.rotate_vector(axis, angle)
+        self.mesh_update()
+
+class MeshFromFile(Mesh):
+    """
+    This mesh initializer class uses pyvista to import mesh files in the
+    STL or OBJ file formats and initializes the necessary mesh information.
+
+    How to initialize a mesh from file?
+    -------------------------
+
+    mesh = MeshFromFile(r"<filepath>")
+
+    Notes:
+    ------
+
+    - Please be sure to add .stl / .obj at the end of the filepath, if already present, ignore.
+    """
+
+    def __init__(self, filepath: str) -> None:
+        self.mesh = pv.read(filepath)
+        self.mesh_update()
+
+class Mesh2DFromPoints(Mesh):
+    """
+    This mesh initializer class uses as set of points to initialize a 2D mesh.
+
+    How to initialize a mesh from a set of points?
+    -------------------------
+
+    mesh = MeshFromPoints(points)
+
+    Notes:
+    ------
+
+    - points
+    """
+
+    def __init__(self, points: np.ndarray) -> None:
+        cloud = pv.PolyData(points)
+        self.mesh = cloud.delaunay_2d()
         self.mesh_update()
