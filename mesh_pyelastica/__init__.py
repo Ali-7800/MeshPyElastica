@@ -11,12 +11,15 @@ from mesh_pyelastica.mesh_rigid_body import (
 )
 from mesh_pyelastica.mesh_surface_contact import (
     RodMeshSurfaceContactGridMethod,
+    RodMeshSurfaceContactGridMethodWithAnisotropicFriction,
 )
 from mesh_pyelastica.mesh_surface_contact_utils import (
     compute_grid_size,
 )
 from mesh_pyelastica.mesh_initializer import (
     Mesh,
+    MeshFromFile,
+    Mesh2DFromPoints,
 )
 from mesh_surface_integrator import (
     mesh_surface_integrate,
