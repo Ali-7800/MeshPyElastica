@@ -43,10 +43,10 @@ class MeshSurface(SurfaceBase):
         self.x_min = np.min(self.faces[0, :, :])  # grid x zero position
         self.y_min = np.min(self.faces[1, :, :])  # grid y zero position
         self.z_min = np.min(self.faces[2, :, :])  # grid z zero position
-        self.side_vectors = np.zeros((3, 3, self.n_facets))  # coords,sides,faces
-        self.side_vectors[:, 0, :] = self.facets[:, 1, :] - self.facets[:, 0, :]  # AB
-        self.side_vectors[:, 1, :] = self.facets[:, 2, :] - self.facets[:, 0, :]  # AC
-        self.side_vectors[:, 2, :] = self.facets[:, 2, :] - self.facets[:, 1, :]  # BC
+        self.side_vectors = np.zeros((3, 3, self.n_faces))  # coords,sides,faces
+        self.side_vectors[:, 0, :] = self.faces[:, 1, :] - self.faces[:, 0, :]  # AB
+        self.side_vectors[:, 1, :] = self.faces[:, 2, :] - self.faces[:, 0, :]  # AC
+        self.side_vectors[:, 2, :] = self.faces[:, 2, :] - self.faces[:, 1, :]  # BC
         
         if self.grid_dimension == 2:
             face_x_left = np.min(self.faces[0, :, :], axis=0)

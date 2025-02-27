@@ -66,13 +66,14 @@ class RodMeshSurfaceContactGridMethod(NoContact):
         self.k = k
         self.nu = nu
         self.grid_dimension = grid_dimension
+        self.surface_tol = 1e-4
         if grid_dimension == 2:
             self.find_faces_from_grid = partial(
-                _find_faces_from_2D_grid, boundary_condition=exit_boundary_condition
+                _find_faces_from_2D_grid, exit_boundary_condition=exit_boundary_condition
             )
         elif grid_dimension == 3:
             self.find_faces_from_grid = partial(
-                _find_faces_from_3D_grid, boundary_condition=exit_boundary_condition
+                _find_faces_from_3D_grid, exit_boundary_condition=exit_boundary_condition
             )
         else:
             raise (
@@ -151,7 +152,7 @@ class RodMeshSurfaceContactGridMethod(NoContact):
             system_two.side_vectors,
             self.position_idx_array,
             self.face_idx_array,
-            system_two.surface_tol,
+            self.surface_tol,
             self.k,
             self.nu,
             system_one.radius,
@@ -263,11 +264,10 @@ class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(RodMeshSurfaceConta
             system_two.face_centers,
             system_two.face_normals,
             self.element_position,
-            system_one.element_directors,
             system_two.side_vectors,
             self.position_idx_array,
             self.face_idx_array,
-            system_two.surface_tol,
+            self.surface_tol,
             self.slip_velocity_tol,
             self.k,
             self.nu,
@@ -292,7 +292,7 @@ class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(RodMeshSurfaceConta
 
 
 
-@njit(cache=True)
+# @njit(cache=True)
 def apply_contact_numba(
     faces,
     face_normals,
@@ -351,8 +351,12 @@ def apply_contact_numba(
         normals_on_elements = np.zeros_like(element_position)
         radius_contacts = radius
         element_velocity_contacts = element_velocity
-        contact_faces = np.zeros_like(element_position)
-        contact_faces_side_vectors = np.zeros_like(element_position)
+        contact_faces_vertex_A = np.zeros_like(element_position)
+        contact_faces_vertex_B = np.zeros_like(element_position)
+        contact_faces_vertex_C = np.zeros_like(element_position)
+        contact_faces_side_AB = np.zeros_like(element_position)
+        contact_faces_side_AC = np.zeros_like(element_position)
+        contact_faces_side_BC = np.zeros_like(element_position)
 
     # Elastic force response due to penetration
     # intersection check
@@ -419,13 +423,12 @@ def apply_contact_numba(
         normals_on_elements,
     )
 
-@njit(cache=True)
+# @njit(cache=True)
 def anisotropic_friction(
     faces,
     face_centers,
     face_normals,
     element_position,
-    element_directors,
     side_vectors,
     position_idx_array,
     face_idx_array,
@@ -458,7 +461,7 @@ def anisotropic_friction(
     face_normals,
     face_centers,
     element_position,
-    element_directors,
+    director_collection,
     side_vectors,
     position_idx_array,
     face_idx_array,

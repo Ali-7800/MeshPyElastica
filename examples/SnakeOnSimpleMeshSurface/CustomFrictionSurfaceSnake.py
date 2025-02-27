@@ -53,7 +53,7 @@ nu = 3e-3
 direction = np.array([1.0, 0.0, 0.0])
 normal = np.array([0.0, 1.0, 0.0])
 binormal = np.cross(direction,normal)
-start = np.array([-0.5, -1 , 0])
+start = np.array([0.0,0.0,base_radius])
 
 volume = base_area * base_length
 
@@ -65,8 +65,7 @@ snake_rod = CosseratRod.straight_rod(
     base_length,
     base_radius,
     density,
-    0.0,  # internal damping constant, deprecated in v0.3.0
-    E,
+    youngs_modulus=E,
     shear_modulus=shear_modulus,
 )
 
@@ -123,6 +122,7 @@ mesh = Mesh2DFromPoints(points)
 mesh.translate(-binormal*mesh.mesh_scale[2]) #translate so top point is at z=0
 grid_size = compute_grid_size(snake_rod)
 mesh_surface = MeshSurface(mesh,grid_dimension=2,grid_size=grid_size)
+simple_surface_sim.append(mesh_surface)
 
 
 slip_velocity_tol = 1e-8
@@ -136,10 +136,10 @@ static_mu_array = 0.0*np.array([mu, mu, mu])
 simple_surface_sim.detect_contact_between(snake_rod,mesh_surface).using(
         RodMeshSurfaceContactGridMethodWithAnisotropicFriction,
         k=1.0,
-        nu=3e-2,
+        nu=1e-1,
         gamma = 0.1,
         grid_dimension = 2,
-        exit_boundary_condition = False,
+        exit_boundary_condition = True,
         slip_velocity_tol=slip_velocity_tol,
         static_mu_array=static_mu_array,
         kinetic_mu_array=kinetic_mu_array,
@@ -191,8 +191,6 @@ simple_surface_sim.collect_diagnostics(snake_rod).using(
 # finalize simulation
 simple_surface_sim.finalize()
 
-
-
 # Run the simulation
 time_stepper = PositionVerlet()
 mesh_surface_integrate(time_stepper, simple_surface_sim, final_time, total_steps)
@@ -210,7 +208,7 @@ plot_video_without_surface(
     vis2D=True,
     x_limits=[-3, 3],
     y_limits=[-3, 3],
-    z_limits=[-5, 0],
+    z_limits=[-5, 1],
 )
 
 if povray_viz:

@@ -21,6 +21,6 @@ from mesh_pyelastica.mesh_initializer import (
     MeshFromFile,
     Mesh2DFromPoints,
 )
-from mesh_surface_integrator import (
+from mesh_pyelastica.mesh_surface_integrator import (
     mesh_surface_integrate,
 )

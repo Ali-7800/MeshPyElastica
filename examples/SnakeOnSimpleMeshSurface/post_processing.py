@@ -121,7 +121,7 @@ def plot_video_without_surface(
         video_name_3D = folder_name + "3D_" + video_name
 
         with writer.saving(fig, video_name_3D, dpi):
-            with plt.style.context("seaborn-whitegrid"):
+            with plt.style.context("seaborn-v0_8-whitegrid"):
                 for time_idx in tqdm(range(0, sim_time.shape[0], int(step))):
 
                     for rod_idx in range(n_visualized_rods):
@@ -213,7 +213,7 @@ def plot_video_without_surface(
         video_name_2D = folder_name + "2D_xy_" + video_name
 
         with writer.saving(fig, video_name_2D, dpi):
-            with plt.style.context("seaborn-whitegrid"):
+            with plt.style.context("seaborn-v0_8-whitegrid"):
                 for time_idx in tqdm(range(0, sim_time.shape[0], int(step))):
 
                     for rod_idx in range(n_visualized_rods):
@@ -229,8 +229,8 @@ def plot_video_without_surface(
                         rod_lines[rod_idx].set_ydata(inst_position[1])
 
                         com = com_history_unpacker(rod_idx, time_idx)
-                        rod_com_lines[rod_idx].set_xdata(com[0])
-                        rod_com_lines[rod_idx].set_ydata(com[1])
+                        rod_com_lines[rod_idx].set_xdata([com[0]])
+                        rod_com_lines[rod_idx].set_ydata([com[1]])
 
                         rod_scatters[rod_idx].set_offsets(inst_position[:2].T)
                         rod_scatters[rod_idx].set_sizes(
@@ -304,7 +304,7 @@ def plot_video_without_surface(
         video_name_2D = folder_name + "2D_zy_" + video_name
 
         with writer.saving(fig, video_name_2D, dpi):
-            with plt.style.context("seaborn-whitegrid"):
+            with plt.style.context("seaborn-v0_8-whitegrid"):
                 for time_idx in tqdm(range(0, sim_time.shape[0], int(step))):
 
                     for rod_idx in range(n_visualized_rods):
@@ -320,8 +320,8 @@ def plot_video_without_surface(
                         rod_lines[rod_idx].set_ydata(inst_position[1])
 
                         com = com_history_unpacker(rod_idx, time_idx)
-                        rod_com_lines[rod_idx].set_xdata(com[2])
-                        rod_com_lines[rod_idx].set_ydata(com[1])
+                        rod_com_lines[rod_idx].set_xdata([com[2]])
+                        rod_com_lines[rod_idx].set_ydata([com[1]])
 
                         rod_scatters[rod_idx].set_offsets(
                             np.vstack((inst_position[2], inst_position[1])).T
@@ -397,7 +397,7 @@ def plot_video_without_surface(
         video_name_2D = folder_name + "2D_xz_" + video_name
 
         with writer.saving(fig, video_name_2D, dpi):
-            with plt.style.context("seaborn-whitegrid"):
+            with plt.style.context("seaborn-v0_8-whitegrid"):
                 for time_idx in tqdm(range(0, sim_time.shape[0], int(step))):
 
                     for rod_idx in range(n_visualized_rods):
@@ -413,8 +413,8 @@ def plot_video_without_surface(
                         rod_lines[rod_idx].set_ydata(inst_position[2])
 
                         com = com_history_unpacker(rod_idx, time_idx)
-                        rod_com_lines[rod_idx].set_xdata(com[0])
-                        rod_com_lines[rod_idx].set_ydata(com[2])
+                        rod_com_lines[rod_idx].set_xdata([com[0]])
+                        rod_com_lines[rod_idx].set_ydata([com[2]])
 
                         rod_scatters[rod_idx].set_offsets(
                             np.vstack((inst_position[0], inst_position[2])).T

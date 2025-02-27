@@ -252,6 +252,7 @@ class MeshFromFile(Mesh):
 
     def __init__(self, filepath: str) -> None:
         self.mesh = pv.read(filepath)
+        self.orientation_cube = pv.Cube()
         self.mesh_update()
 
 class Mesh2DFromPoints(Mesh):
@@ -272,4 +273,5 @@ class Mesh2DFromPoints(Mesh):
     def __init__(self, points: np.ndarray) -> None:
         cloud = pv.PolyData(points)
         self.mesh = cloud.delaunay_2d()
+        self.orientation_cube = pv.Cube()
         self.mesh_update()

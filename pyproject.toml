@@ -23,6 +23,7 @@ python = ">=3.10,<3.12"
 pyelastica = "^0.3"
 numpy = "^1.19.2"
 pyvista = "^0.39.1"
+vtk = "<9.4.0"
 
 [tool.poetry.group.dev.dependencies]
 black = "^22.3.0"
