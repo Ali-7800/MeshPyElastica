@@ -2,7 +2,7 @@ import numpy as np
 import os
 from elastica import *
 from examples.SnakeOnSimpleMeshSurface.post_processing import (
-    plot_video_without_surface,
+    plot_video_with_surface,
 )
 from mesh_pyelastica import (
     MeshSurface,
@@ -18,10 +18,10 @@ class SimpleSurfaceCase(
 
 simple_surface_sim = SimpleSurfaceCase()
 period = 2
-max_radius = 1
 b_coeff = np.array([3.4e-3, 3.3e-3, 4.2e-3, 2.6e-3, 3.6e-3, 3.5e-3, 1])
-final_time = (1 + 0.01) * period
+final_time = (20 + 0.01) * period
 base_length = 0.35
+density = 1000
 n_elem  = 50
 E = 1e6
 poisson_ratio = 0.5
@@ -45,7 +45,6 @@ step_skip = int(1.0 / (rendering_fps * time_step))
 base_radius =  base_length * 0.011
 base_area = np.pi * base_radius ** 2
 I = np.pi / 4 * base_radius ** 4
-density = 1000
 volume = base_area * base_length
 nu = 3e-3
 
@@ -109,17 +108,17 @@ rng = np.random.default_rng(seed=0)
 
 # Define a simple Gaussian surface
 n = 20
-x = np.linspace(-3, 3, num=n)
-y = np.linspace(-3, 3, num=n)
+x = np.linspace(-2.5, 2.5, num=n)
+y = np.linspace(-2.5, 2.5, num=n)
 xx, yy = np.meshgrid(x, y)
-A, b = 100, 100
+A, b = -0.25, 1
 zz = A * np.exp(-0.5 * ((xx / b) ** 2.0 + (yy / b) ** 2.0))
 
 # Get the points as a 2D NumPy array (N by 3)
 points = np.c_[xx.reshape(-1), yy.reshape(-1), zz.reshape(-1)]
 
 mesh = Mesh2DFromPoints(points)
-mesh.translate(-binormal*mesh.mesh_scale[2]) #translate so top point is at z=0
+mesh.translate(mesh.center-np.max(zz)*binormal) #translate so top point is at z=0
 grid_size = compute_grid_size(snake_rod)
 mesh_surface = MeshSurface(mesh,grid_dimension=2,grid_size=grid_size)
 simple_surface_sim.append(mesh_surface)
@@ -129,17 +128,17 @@ slip_velocity_tol = 1e-8
 froude = 0.1
 mu = base_length / (period * period * np.abs(gravitational_acc) * froude)
 kinetic_mu_array = np.array(
-    [mu, 1.5 * mu, 2.0 * mu])
+    [mu, 1.5 * mu, 20.0 * mu])
 
 static_mu_array = 0.0*np.array([mu, mu, mu])
 
 simple_surface_sim.detect_contact_between(snake_rod,mesh_surface).using(
         RodMeshSurfaceContactGridMethodWithAnisotropicFriction,
-        k=1.0,
+        k=5.0e0,
         nu=1e-1,
         gamma = 0.1,
         grid_dimension = 2,
-        exit_boundary_condition = True,
+        exit_boundary_condition = False,
         slip_velocity_tol=slip_velocity_tol,
         static_mu_array=static_mu_array,
         kinetic_mu_array=kinetic_mu_array,
@@ -199,13 +198,13 @@ post_processing_dict_list = [post_processing_dict]
 # plotting the videos
 filename_video = "snake.mp4"
 
-plot_video_without_surface(
+plot_video_with_surface(
     rods_history = post_processing_dict_list,
     video_name=filename_video,
     fps=rendering_fps,
     step=1,
-    vis3D=False,
-    vis2D=True,
+    vis3D=True,
+    surface_vertices = mesh.vertices,
     x_limits=[-3, 3],
     y_limits=[-3, 3],
     z_limits=[-5, 1],

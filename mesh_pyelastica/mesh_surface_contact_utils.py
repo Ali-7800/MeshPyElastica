@@ -116,7 +116,7 @@ def _find_faces_from_3D_grid(
     face_idx_array = face_idx_array.astype(int)
     return position_idx_array, face_idx_array, element_position
 
-#@njit(cache=True)
+@njit(cache=True)
 def _batch_sphere_triangle_intersection_check(
     sphere_centers,
     sphere_radii,

@@ -292,7 +292,7 @@ class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(RodMeshSurfaceConta
 
 
 
-# @njit(cache=True)
+@njit(cache=True)
 def apply_contact_numba(
     faces,
     face_normals,
@@ -358,7 +358,6 @@ def apply_contact_numba(
         contact_faces_side_AC = np.zeros_like(element_position)
         contact_faces_side_BC = np.zeros_like(element_position)
 
-    # Elastic force response due to penetration
     # intersection check
     # TODO replace sphere-triangle intersection with cylinder-triangle intersection
     (
@@ -377,6 +376,8 @@ def apply_contact_numba(
         triangle_side_BC=contact_faces_side_BC,
         surface_tol=surface_tol,
     )
+
+    # Elastic force response due to penetration
 
     plane_penetration = np.minimum(distance_from_face_plane - radius_contacts, 0.0)
     elastic_force = -k * _batch_product_k_ik_to_ik(
@@ -423,7 +424,7 @@ def apply_contact_numba(
         normals_on_elements,
     )
 
-# @njit(cache=True)
+@njit(cache=True)
 def anisotropic_friction(
     faces,
     face_centers,

@@ -35,7 +35,7 @@ class MeshSurface(SurfaceBase):
                 )
             except AssertionError:
                 mesh.face_normals[:, face] = mesh.face_normals[:, face - 1]
-        self.face_normals = mesh.face_normals
+        self.face_normals = np.float64(mesh.face_normals)
         self.face_centers = mesh.face_centers
         self.faces = mesh.faces
         self.grid_size = grid_size

@@ -72,22 +72,23 @@ class Mesh:
     def __init__(self, filepath: str) -> None:
         self.mesh = pv.PolyData() #empty mesh
         self.orientation_cube = pv.Cube()
-        self.mesh_update()
+        self.update()
 
-    def mesh_update(self) -> None:
+    def update(self) -> None:
         """
         This method updates/refreshes the mesh attributes in pyelastica geometry.
         This needs to be performed at the first initialization as well as
         after every method that might change the mesh attributes.
         """
-        self.mesh_center = self.mesh.center
+        self.center = self.mesh.center
         self.face_normals = self.face_normal_calculation(self.mesh.face_normals)
         self.faces = self.face_calculation(
             self.mesh.faces, self.mesh.points, self.mesh.n_faces
         )
+        self.vertices = self.mesh.points
         self.face_centers = self.face_center_calculation(self.faces, self.mesh.n_faces)
-        self.mesh_scale = self.mesh_scale_calculation(self.mesh.bounds)
-        self.mesh_orientation = self.orientation_calculation(
+        self.scale = self.scale_calculation(self.mesh.bounds)
+        self.orientation = self.orientation_calculation(
             self.orientation_cube.face_normals
         )
 
@@ -159,7 +160,7 @@ class Mesh:
 
         return face_centers
 
-    def mesh_scale_calculation(self, bounds: np.ndarray) -> np.ndarray:
+    def scale_calculation(self, bounds: np.ndarray) -> np.ndarray:
         """
         This function calculates scale of the mesh,
         for that it calculates the maximum distance between mesh's farthest verticies in each axis.
@@ -210,7 +211,7 @@ class Mesh:
         the target point given by the user.
         """
         self.mesh = self.mesh.translate(target_center)
-        self.mesh_update()
+        self.update()
 
     def scale(self, factor: np.ndarray) -> None:
         """
@@ -220,7 +221,7 @@ class Mesh:
         This method scales the mesh by the given factor.
         """
         self.mesh = self.mesh.scale(factor)
-        self.mesh_update()
+        self.update()
 
     def rotate(self, axis: np.ndarray, angle: float) -> None:
         """
@@ -232,7 +233,7 @@ class Mesh:
         """
         self.mesh = self.mesh.rotate_vector(axis, angle)
         self.orientation_cube = self.orientation_cube.rotate_vector(axis, angle)
-        self.mesh_update()
+        self.update()
 
 class MeshFromFile(Mesh):
     """
@@ -253,7 +254,7 @@ class MeshFromFile(Mesh):
     def __init__(self, filepath: str) -> None:
         self.mesh = pv.read(filepath)
         self.orientation_cube = pv.Cube()
-        self.mesh_update()
+        self.update()
 
 class Mesh2DFromPoints(Mesh):
     """
@@ -274,4 +275,4 @@ class Mesh2DFromPoints(Mesh):
         cloud = pv.PolyData(points)
         self.mesh = cloud.delaunay_2d()
         self.orientation_cube = pv.Cube()
-        self.mesh_update()
+        self.update()
