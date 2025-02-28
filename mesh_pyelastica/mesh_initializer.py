@@ -2,6 +2,7 @@ __doc__ = """ Mesh Initializer using Pyvista """
 
 import pyvista as pv
 import numpy as np
+import os
 
 class Mesh:
     """
