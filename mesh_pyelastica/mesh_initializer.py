@@ -26,6 +26,10 @@ class Mesh:
     mesh.face_centers:
         - Stores the coordinates of the position vector of each of the n face centers.
         - Dimension: (3 spatial coordinates, n faces)
+    
+    mesh.face_indices:
+        - Stores the indices of the vertices the comprise each face
+        - Dimnesion: (n faces, 3 indices in mesh.vertices)
 
     mesh.mesh_scale:
         - Stores the 3 dimensions of the smallest box that could fit the mesh.
@@ -39,7 +43,7 @@ class Mesh:
         - store the 3 orthonormal basis vectors that define the mesh orientation.
         - Dimension: (3 spatial coordinates, 3 orthonormal basis vectors)
         - Initial value: [[1,0,0],[0,1,0],[0,0,1]]
-
+    
     Methods:
     --------
 
@@ -87,6 +91,9 @@ class Mesh:
             self.mesh.faces, self.mesh.points, self.mesh.n_faces
         )
         self.vertices = self.mesh.points
+        self.vertex_normals = self.mesh.active_normals
+        self.texture_vertices = self.mesh.active_t_coords
+        self.face_indices = self.face_indices_calculation(self.mesh.faces,self.mesh.n_faces)
         self.face_centers = self.face_center_calculation(self.faces, self.mesh.n_faces)
         self.scale = self.scale_calculation(self.mesh.bounds)
         self.orientation = self.orientation_calculation(
@@ -135,6 +142,15 @@ class Mesh:
                 vertice_no += 1
 
         return faces
+    
+    def face_indices_calculation(self,pvfaces: np.ndarray,n_faces:int):
+        n_faces = self.mesh.n_faces
+        face_indices = np.zeros((n_faces, 3))
+        offset = 1
+        for i in range(n_faces):
+            face_indices[i, :] = pvfaces[offset : offset + 3]
+            offset += 4
+        return face_indices
 
     def face_normal_calculation(self, pyvista_face_normals: np.ndarray) -> np.ndarray:
         """

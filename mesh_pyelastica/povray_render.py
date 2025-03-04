@@ -20,20 +20,38 @@ import numpy as np
 from scipy import interpolate
 from tqdm import tqdm
 
-from _povmacros import Stage, pyelastica_rod, sphere, cone, cylinder, plane, mesh, render
+from mesh_pyelastica._povmacros import Stage, pyelastica_rod, sphere, cone, cylinder, plane, mesh, render
 
 class PovrayScene:
     def __init__(
         self,
         FPS,
         times,
-        multiprocessing=True,
+        background_color=[1.0,1.0,1.0],
+        multiprocessing_flag=True,
         threads_per_agent=4,
         ) -> None:
         #initialize basic environment here
         self.static_objects = []
         self.dynamic_objects = []
         self.stage = Stage()
+        self.default_script = '''
+        #version 3.6; // 3.7;
+        #default{ finish{ ambient 0.1 diffuse 0.9 }}
+        #include "colors.inc"
+        #include "textures.inc"
+        #include "glass.inc"
+        #include "metals.inc"
+        #include "golds.inc"
+        #include "stones.inc"
+        #include "woods.inc"
+        #include "shapes.inc"
+        #include "shapes2.inc"
+        #include "functions.inc"
+        #include "math.inc"
+        #include "transforms.inc"
+        '''
+        self.default_script += "\nbackground{"+"color rgb<{0},{1},{2}>".format(background_color[0],background_color[1],background_color[2])+"}"
         self.n_cameras = 0
         self.camera_ids = []
         self.FPS = FPS
@@ -43,9 +61,10 @@ class PovrayScene:
         self.times_true = np.linspace(0, self.runtime, self.total_frame)  # Adjusted timescale
         self.interpolated_times = interpolate.interp1d(self.times, self.times, axis=0)(self.times_true)
         # Multiprocessing Configuration
-        self.multiprocessing= multiprocessing
-        self.threads_per_agent = threads_per_agent  # Number of thread use per rendering process.
-        self.n_agents = multiprocessing.cpu_count() // 2  # number of parallel rendering.
+        self.multiprocessing_flag = multiprocessing_flag
+        if self.multiprocessing_flag:
+            self.threads_per_agent = threads_per_agent  # Number of thread use per rendering process.
+            self.n_agents = multiprocessing.cpu_count() // 2  # number of parallel rendering.
 
 
     
@@ -57,19 +76,19 @@ class PovrayScene:
         sky=sky,
         name=name,
         )
-        camera_id = self.n_cameras.copy()
+        camera_id = self.n_cameras
         self.camera_ids.append(camera_id)
         self.n_cameras += 1
         return camera_id
     
     def add_light(self,
-                  position,
+                  location,
                   color,
                   camera_id):
         self.stage.add_light(
             # camera light
             camera_id=camera_id,
-            position=position,
+            position=location,
             color=color,
         )
         
@@ -206,15 +225,15 @@ class PovrayScene:
             mesh_dynamic_object = [] #to store the rod povray scripts at each frame for later rendering
             mesh_face_indices = np.array(mesh_data["face_indices"])  # shape: (n_faces, 3)
             mesh_vertices = np.array(mesh_data["vertices"])  # shape: (timelength,n_vertices,3)
-            mesh_vertex_normals = np.array(mesh_data["vertex_normals"])  # shape: (timelength,n_vertices,3)
-            texture_vertices = np.array(mesh_data["texture_vertices"])  # shape: (timelength,n_vertices,2)
+            # mesh_vertex_normals = np.array(mesh_data["vertex_normals"])  # shape: (timelength,n_vertices,3)
+            # texture_vertices = np.array(mesh_data["texture_vertices"])  # shape: (timelength,n_vertices,2)
             mesh_vertices = interpolate.interp1d(self.times, mesh_vertices, axis=0)(self.times_true)
             mesh_vertex_normals = interpolate.interp1d(self.times, mesh_vertex_normals, axis=0)(self.times_true)
             for frame_number in range(self.total_frame):
                 mesh_at_current_frame = mesh(
                     mesh_vertices[frame_number],
-                    texture_vertices,
-                    mesh_vertex_normals[frame_number],
+                    # texture_vertices,
+                    # mesh_vertex_normals[frame_number],
                     mesh_face_indices,
                     **kwargs,
                 )
@@ -223,12 +242,12 @@ class PovrayScene:
         else:
             mesh_face_indices = np.array(mesh_data["face_indices"])  # shape: (n_faces, 3)
             mesh_vertices = np.array(mesh_data["vertices"])  # shape: (n_vertices,3)
-            mesh_vertex_normals = np.array(mesh_data["vertex_normals"])  # shape: (n_vertices,3)
-            texture_vertices = np.array(mesh_data["texture_vertices"])  # shape: (n_vertices,2)
+            # mesh_vertex_normals = np.array(mesh_data["vertex_normals"])  # shape: (n_vertices,3)
+            # texture_vertices = np.array(mesh_data["texture_vertices"])  # shape: (n_vertices,2)
             mesh_static_object = mesh(
                     mesh_vertices,
-                    texture_vertices,
-                    mesh_vertex_normals,
+                    # texture_vertices,
+                    # mesh_vertex_normals,
                     mesh_face_indices,
                     **kwargs,
                 )
@@ -259,14 +278,15 @@ class PovrayScene:
         
         # Colect povray scripts
         for view_name, stage_script in stage_scripts.items():
-            script = self.static_objects.copy() #create current stage script with static objects initialized
-            script.append(stage_script)
+            script = [self.default_script,stage_script]
+            script += self.static_objects.copy() #add static objects to current stage script
             output_path = os.path.join(output_images_directory, view_name)
             for frame_number in tqdm(range(self.total_frame), desc="Scripting"):
+                frame_script = script.copy()
                 for dynamic_object in self.dynamic_objects:
-                    script.append(dynamic_object[frame_number])
+                    frame_script.append(dynamic_object[frame_number])
 
-                pov_script = "\n".join(script)
+                pov_script = "\n".join(frame_script)
                 # Write .pov script file
                 file_path = os.path.join(output_path, "frame_{:04d}".format(frame_number))
                 with open(file_path + ".pov", "w+") as f:
@@ -276,7 +296,7 @@ class PovrayScene:
         # Process POVray
         # For each frames, a 'png' image file is generated in OUTPUT_IMAGE_DIR directory.
         pbar = tqdm(total=len(batch), desc="Rendering")  # Progress Bar
-        if self.multiprocessing:
+        if self.multiprocessing_flag:
             func = partial(
                 render,
                 width=WIDTH,

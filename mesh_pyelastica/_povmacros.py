@@ -279,25 +279,10 @@ def plane(
 
 def mesh(
         vertices,
-        texture_vertices,
-        vertex_normals,
         faces_indices,
         **kwargs,
     ):
-
-        # vertices = np.array(self.mesh.points)
-        # texture_vertices = np.array(self.mesh.active_t_coords)
-        # vertices_normals = np.array(self.mesh.active_normals)
-
-        # n_faces = self.mesh.n_faces
-        # faces = np.zeros((n_faces, 3))
-        # pyvista_faces = np.array(self.mesh.faces)
-        # offset = 1
-        # for i in range(n_faces):
-        #     faces[i, :] = pyvista_faces[offset : offset + 3]
-        #     offset += 4
-
-        n_faces = faces_indices.shape[-1]
+        n_faces = faces_indices.shape[0]
 
         mesh_list = []
         mesh_list.append("mesh2 {")
@@ -325,19 +310,20 @@ def mesh(
             )
         vertex_list.append("\n}")
 
-        normals_list.append("\nnormal_vectors {")
-        normals_list.append("\n" + str(n_vertices))
-        for i in range(n_vertices):
-            normals_list.append(
-                ",<"
-                + str(vertex_normals[i, 0])
-                + ","
-                + str(vertex_normals[i, 1])
-                + ","
-                + str(vertex_normals[i, 2])
-                + ">"
-            )
-        normals_list.append("\n}")
+        if "vertex_normals" in kwargs:
+            normals_list.append("\nnormal_vectors {")
+            normals_list.append("\n" + str(n_vertices))
+            for i in range(n_vertices):
+                normals_list.append(
+                    ",<"
+                    + str(vertex_normals[i, 0])
+                    + ","
+                    + str(vertex_normals[i, 1])
+                    + ","
+                    + str(vertex_normals[i, 2])
+                    + ">"
+                )
+            normals_list.append("\n}")
 
         face_indices_list.append("\nface_indices {")
         face_indices_list.append("\n" + str(n_faces))

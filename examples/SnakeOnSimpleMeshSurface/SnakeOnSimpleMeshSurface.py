@@ -1,15 +1,13 @@
 import numpy as np
 import os
 from elastica import *
-from examples.SnakeOnSimpleMeshSurface.post_processing import (
-    plot_video_with_surface,
-)
 from mesh_pyelastica import (
     MeshSurface,
     Mesh2DFromPoints,
     compute_grid_size,
     RodMeshSurfaceContactGridMethodWithAnisotropicFriction,
     mesh_surface_integrate,
+    plot_video_with_surface,
 )
 class SimpleSurfaceCase(
     BaseSystemCollection, Constraints, Contact, Forcing, CallBacks, Damping
@@ -19,7 +17,7 @@ class SimpleSurfaceCase(
 simple_surface_sim = SimpleSurfaceCase()
 period = 2
 b_coeff = np.array([3.4e-3, 3.3e-3, 4.2e-3, 2.6e-3, 3.6e-3, 3.5e-3, 1])
-final_time = (20 + 0.01) * period
+final_time = (2 + 0.01) * period
 base_length = 0.35
 density = 1000
 n_elem  = 50
@@ -210,36 +208,31 @@ plot_video_with_surface(
     z_limits=[-5, 1],
 )
 
-if povray_viz:
+
+if save_data:
     import pickle
+    # Save data as npz file
+    data = {}
+    data["time"] = np.array(post_processing_dict_list[0]["time"])
+    
+    #add snake data
+    snake_data = {}
+    snake_data["position"] = post_processing_dict_list[0]["position"]
+    snake_data["radius"] = post_processing_dict_list[0]["radius"]
+    data["snake_data"] = snake_data
+
+    #add mesh surface data
+    mesh_surface_data = {}
+    mesh_surface_data["vertices"] = np.array(mesh.vertices)
+    mesh_surface_data["texture_vertices"] = np.array(mesh.texture_vertices)
+    mesh_surface_data["vertex_normals"] = np.array(mesh.vertex_normals)
+    mesh_surface_data["face_indices"] = np.array(mesh.face_indices)
+    data["mesh_surface_data"] = mesh_surface_data
+    
     filename = "data/snake.dat"
     if os.path.exists(filename):
         os.remove(filename)
     file = open(filename, "wb")
-    pickle.dump(post_processing_dict, file)
+    pickle.dump(data, file)
     file.close()
 
-
-
-
-if save_data:
-    # Save data as npz file
-    time = np.array(post_processing_dict_list[0]["time"])
-
-
-    snake_position_history = np.zeros(
-        (1, time.shape[0], 3, n_elem + 1)
-    )
-    snake_radius_history = np.zeros((1, time.shape[0], n_elem))
-
-    snake_position_history[0, :, :, :] = np.array(post_processing_dict_list[0]["position"])
-    snake_radius_history[0, :, :] = np.array(post_processing_dict_list[0]["radius"])
-
-
-
-    np.savez(
-        os.path.join(save_folder, "snake_simple_surface.npz"),
-        time=time,
-        snake_position_history=snake_position_history,
-        snake_radius_history=snake_radius_history,
-    )

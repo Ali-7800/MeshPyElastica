@@ -19,6 +19,7 @@ def _find_faces_from_2D_grid(
     surface_grid,
     x_min,
     y_min,
+    z_min,
     grid_size,
     position_collection,
     exit_boundary_condition,
