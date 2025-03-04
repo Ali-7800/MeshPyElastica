@@ -1,10 +1,9 @@
-""" POVray macros for pyelastica
+""" POVray macros for mesh_pyelastica
 
 This module includes utility methods to support POVray rendering.
 
 """
 
-import os
 import subprocess
 from collections import defaultdict
 
@@ -70,6 +69,352 @@ def pyelastica_rod(
 
     cmd = "\n".join(lines)
     return cmd
+
+def sphere(
+    x,
+    r,
+    color="rgb<0.45,0.39,1>",
+    transmit=0.0,
+    tab="    ",
+    no_shadow = False,
+):
+    """Sphere POVray script generator
+
+    Generates povray sphere object in string.
+    The sphere is given with the radius (r) and position (x)
+
+    Parameters
+    ----------
+    x : numpy array
+        Position vector
+        Expected shape: [3]
+    r : float
+        Sphere radius
+        Expected shape: float
+    color : str
+        Color of the sphere (default: Purple <0.45,0.39,1>)
+    transmit : float
+        Transparency (0.0 to 1.0).
+
+    Returns
+    -------
+    cmd : string
+        Povray script
+    """
+
+    tab = "    "
+
+    # Parameters
+    lines = []
+    lines.append("sphere {")
+    lines.append(tab + f"<{x[0]},{x[1]},{x[2]}>,{r}")
+    lines.append(tab + "texture{")
+    lines.append(tab + tab + "pigment{ color %s transmit %f }" % (color, transmit))
+    lines.append(tab + tab + "finish{ phong 1 }")
+    if no_shadow is True:
+            lines.append(tab + "no_shadow")
+    lines.append(tab + "}")
+    lines.append(tab + "}\n")
+
+    cmd = "\n".join(lines)
+    return cmd
+
+def cylinder(
+    x1,
+    x2,
+    r,
+    color="rgb<0.45,0.39,1>",
+    transmit=0.0,
+    tab="    ",
+    no_shadow = False,
+):
+    """cylinder POVray script generator
+
+    Generates povray cylinder object in string.
+    The cylinder is given with the radius (r) and positions (x1) and (x2)
+
+    Parameters
+    ----------
+    x1 : numpy array
+        Position vector for cylinder start point
+        Expected shape: [3]
+    x2 : numpy array
+        Position vector for cylinder end point
+        Expected shape: [3]
+    r : float
+        cylinder radius
+        Expected shape: float
+    color : str
+        Color of the cylinder (default: Purple <0.45,0.39,1>)
+    transmit : float
+        Transparency (0.0 to 1.0).
+
+    Returns
+    -------
+    cmd : string
+        Povray script
+    """
+
+    tab = "    "
+
+    # Parameters
+    lines = []
+    lines.append("cylinder {")
+    lines.append(tab + f"<{x1[0]},{x1[1]},{x1[2]}>,<{x2[0]},{x2[1]},{x2[2]}>,{r}")
+    lines.append(tab + tab + "pigment{ color %s transmit %f }" % (color, transmit))
+    if no_shadow is True:
+            lines.append(tab + "no_shadow")
+    lines.append(tab + "}\n")
+
+    cmd = "\n".join(lines)
+    return cmd
+
+def cone(
+    x1,
+    x2,
+    r1,
+    r2,
+    color="rgb<0.45,0.39,1>",
+    transmit=0.0,
+    tab="    ",
+    no_shadow = False,
+):
+    """cone POVray script generator
+
+    Generates povray cone object in string.
+    The cone is given with the radii (r1) and (r2) and positions (x1) and (x2)
+
+    Parameters
+    ----------
+    x1 : numpy array
+        Position vector for cone base
+        Expected shape: [3]
+    x2 : numpy array
+        Position vector for cone top
+        Expected shape: [3]
+    r1 : float
+        cone start radius
+        Expected shape: float
+    r2 : float
+        cone end radius
+        Expected shape: float
+    color : str
+        Color of the cone (default: Purple <0.45,0.39,1>)
+    transmit : float
+        Transparency (0.0 to 1.0).
+
+    Returns
+    -------
+    cmd : string
+        Povray script
+    """
+
+    tab = "    "
+
+    # Parameters
+    lines = []
+    lines.append("cone {")
+    lines.append(tab + f"<{x1[0]},{x1[1]},{x1[2]}>,{r1},<{x2[0]},{x2[1]},{x2[2]}>,{r2}")
+    lines.append(tab + tab + "pigment{ color %s transmit %f }" % (color, transmit))
+    if no_shadow is True:
+            lines.append(tab + "no_shadow")
+    lines.append(tab + "}\n")
+
+    cmd = "\n".join(lines)
+    return cmd
+
+def plane(
+    normal = "z",
+    shift = 0.0,
+    image = None,
+    clipped_by = None,
+    tab="    ",
+):
+    """Plane POVray script generator
+
+    Generates povray Plane object in string.
+    The plane is given with a normal vector and shift with respect to that position
+
+    Parameters
+    ----------
+    normal : str
+        normal vector
+        Expected shape: <N1,N2,N3>, or just one of x, y, or z
+    shift : float
+        plane shift
+        Expected shape: float
+    image : str
+        Image path
+    clipped_by: str
+        povray object to clip the plane by
+        Example: sphere{ <-3,2,0>, 2 }
+
+    Returns
+    -------
+    cmd : string
+        Povray script
+    """
+
+    tab = "    "
+
+    # Parameters
+    lines = []
+    lines.append("plane {")
+    lines.append(tab + normal+","+str(shift))
+    if clipped_by is not None:
+        lines.append(tab +"clipped_by{")
+        lines.append(tab + tab +clipped_by)
+        lines.append(tab + "}")
+    if image is not None:
+        lines.append(tab + "pigment{")
+        lines.append(tab+tab+'image_map {jpeg "' +image +'"}')
+        lines.append(tab + "}")
+    else:
+        lines.append(tab + tab + "pigment{ color %s transmit %f }" % ("<0.5,0.5,0.5>", 0.8))
+
+    lines.append(tab + "}\n")
+
+    cmd = "\n".join(lines)
+    return cmd
+
+def mesh(
+        vertices,
+        texture_vertices,
+        vertex_normals,
+        faces_indices,
+        **kwargs,
+    ):
+
+        # vertices = np.array(self.mesh.points)
+        # texture_vertices = np.array(self.mesh.active_t_coords)
+        # vertices_normals = np.array(self.mesh.active_normals)
+
+        # n_faces = self.mesh.n_faces
+        # faces = np.zeros((n_faces, 3))
+        # pyvista_faces = np.array(self.mesh.faces)
+        # offset = 1
+        # for i in range(n_faces):
+        #     faces[i, :] = pyvista_faces[offset : offset + 3]
+        #     offset += 4
+
+        n_faces = faces_indices.shape[-1]
+
+        mesh_list = []
+        mesh_list.append("mesh2 {")
+        n_vertices = vertices.shape[0]
+
+        vertex_list = []
+        normals_list = []
+        face_indices_list = []
+        color_mapping = []
+        uv_vectors_list = []
+        uv_indices_list = []
+        texture_mapping = []
+
+        vertex_list.append("\nvertex_vectors {")
+        vertex_list.append("\n" + str(n_vertices))
+        for i in range(n_vertices):
+            vertex_list.append(
+                ",<"
+                + str(vertices[i, 0])
+                + ","
+                + str(vertices[i, 1])
+                + ","
+                + str(vertices[i, 2])
+                + ">"
+            )
+        vertex_list.append("\n}")
+
+        normals_list.append("\nnormal_vectors {")
+        normals_list.append("\n" + str(n_vertices))
+        for i in range(n_vertices):
+            normals_list.append(
+                ",<"
+                + str(vertex_normals[i, 0])
+                + ","
+                + str(vertex_normals[i, 1])
+                + ","
+                + str(vertex_normals[i, 2])
+                + ">"
+            )
+        normals_list.append("\n}")
+
+        face_indices_list.append("\nface_indices {")
+        face_indices_list.append("\n" + str(n_faces))
+        for i in range(n_faces):
+            face_indices_list.append(
+                ",<"
+                + str(faces_indices[i, 0])
+                + ","
+                + str(faces_indices[i, 1])
+                + ","
+                + str(faces_indices[i, 2])
+                + ">"
+            )
+        face_indices_list.append("\n}")
+
+        if "texture_path" in kwargs:
+            uv_vectors_list.append("\nuv_vectors {")
+            uv_vectors_list.append("\n" + str(n_vertices))
+            for i in range(n_vertices):
+                uv_vectors_list.append(
+                    ",<"
+                    + str(texture_vertices[i, 0])
+                    + ","
+                    + str(texture_vertices[i, 1])
+                    + ">"
+                )
+            uv_vectors_list.append("\n}")
+
+            uv_indices_list.append("\nuv_indices {")
+            uv_indices_list.append("\n" + str(n_faces))
+            for i in range(n_faces):
+                uv_indices_list.append(
+                    ",<"
+                    + str(faces_indices[i, 0])
+                    + ","
+                    + str(faces_indices[i, 1])
+                    + ","
+                    + str(faces_indices[i, 2])
+                    + ">"
+                )
+            uv_indices_list.append("\n}")
+            texture_mapping.append(
+                '\ntexture {\npigment {\nuv_mapping \nimage_map {\njpeg "'
+                + kwargs.get("texture_path")
+                + '" \nmap_type 0\n}\n}'
+            )
+            if "normal_path" in kwargs:
+                texture_mapping.append(
+                    '\nnormal {\nuv_mapping \nbump_map { \njpeg "'
+                    + kwargs.get("normal_path")
+                    + '" \nmap_type 0\nbump_size 50\n}\n}'
+                )
+            texture_mapping.append("\n}")
+        elif "color" in kwargs:
+            color = kwargs.get("color")
+            color_mapping.append(
+                "\npigment { color rgbt <"
+                + str(color[0])
+                + ","
+                + "{0},{1},{2}>".format(color[1], color[2], color[3])
+                + "}"
+            )
+        else:
+            raise("Please include a texture_path or an rgbt color")
+
+        mesh_list += (
+            vertex_list
+            + normals_list
+            + uv_vectors_list
+            + face_indices_list
+            + uv_indices_list
+            + texture_mapping
+            + color_mapping
+        )
+        mesh_list.append("\n}")
+        mesh_str ="\n".join(mesh_list)
+        return mesh_str
 
 
 def render(
@@ -137,8 +482,7 @@ def render(
             + stderr.decode("ascii")
         )
 
-
-class Stages:
+class Stage:
     """Stage definition
 
     Collection of the camera and light sources.

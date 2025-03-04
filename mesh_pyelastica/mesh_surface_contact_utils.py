@@ -22,7 +22,6 @@ def _find_faces_from_2D_grid(
     grid_size,
     position_collection,
     exit_boundary_condition,
-    **kwargs,
 ):
 
     element_position = _node_to_element_position(position_collection)
@@ -49,7 +48,7 @@ def _find_faces_from_2D_grid(
             if (exit_boundary_condition) and (face_idx_element_no_duplicates.size == 0):
                 raise BoundaryError(
                     "Rod outside surface grid boundary"
-                )  # a rod element is on four grid squares with no faces
+                )  # a rod element is within four grid squares with no faces
 
         face_idx_array = np.concatenate(
             (face_idx_array, face_idx_element_no_duplicates)
@@ -102,7 +101,7 @@ def _find_faces_from_3D_grid(
             if (exit_boundary_condition) and (face_idx_element_no_duplicates.size == 0):
                 raise BoundaryError(
                     "Rod outside surface grid boundary"
-                )  # a rod element is on eight grid cubes with no faces
+                )  # a rod element is within eight grid cubes with no faces
 
         face_idx_array = np.concatenate(
             (face_idx_array, face_idx_element_no_duplicates)
@@ -132,7 +131,40 @@ def _batch_sphere_triangle_intersection_check(
 ):
     """
     This checks intersections between a set of spheres and corresponding sets of triangles
+    ----------
+    sphere_centers : numpy.ndarray
+        2D (dim, blocksize) array containing data with 'float' type.
+    sphere_radii : numpy.ndarray
+        1D (blocksize) array containing data with 'float' type.
+    triangle_centers : numpy.ndarray
+        2D (dim, blocksize) array containing data with 'float' type.
+    triangle_normals : numpy.ndarray
+        2D (dim, blocksize) array containing data with 'float' type.
+    triangle_vertices_A : numpy.ndarray
+        2D (dim, blocksize) array containing data with 'float' type.
+    triangle_vertices_B : numpy.ndarray
+        2D (dim, blocksize) array containing data with 'float' type.
+    triangle_vertices_C : numpy.ndarray
+        2D (dim, blocksize) array containing data with 'float' type.
+    triangle_side_AB : numpy.ndarray
+        2D (dim, blocksize) array containing data with 'float' type.
+    triangle_side_AC : numpy.ndarray
+        2D (dim, blocksize) array containing data with 'float' type.
+    triangle_side_BC : numpy.ndarray
+        2D (dim, blocksize) array containing data with 'float' type.
+    surface_tol : float
+
+    Returns
+    -------
+    no_intersection_idx : numpy.ndarray
+        1D (blocksize) array containing data with 'bool' type.
+    distance_from_triangle_plane : numpy.ndarray
+        1D (blocksize) array containing data with 'float' type.
+    Notes
+    ----------
     based on Fedor's answer in https://stackoverflow.com/questions/2924795/fastest-way-to-compute-point-to-triangle-distance-in-3d
+    Parameters
+
     """
     center_to_center_vector = sphere_centers - triangle_centers
     distance_from_triangle_plane = _batch_dot(triangle_normals, center_to_center_vector)
@@ -141,7 +173,7 @@ def _batch_sphere_triangle_intersection_check(
     )
     triangle_intersection_radius = np.sqrt(
         np.maximum(sphere_radii**2 - distance_from_triangle_plane**2, 0)
-    )  # using pythagoras, figure out the intersection radius (we can modify this later for cylinder)
+    )  # using pythagoras, figure out the intersection radius
     closest_point_on_triangle_to_projected_point = projected_sphere_center
 
     projected_sphere_center_to_vertex_A = projected_sphere_center - triangle_vertices_A
@@ -203,16 +235,14 @@ def _batch_sphere_triangle_intersection_check(
 
 
 @njit(cache=True)
-def _batch_cylinder_triangle_intersection_check(cylinder_centers,cylinder_directors,cylinder_lengths,triangle_vertex_A,triangle_vertex_B,triangle_vertex_C):
-    
-    #transfor to cylinder's frame
-    triangle_vertex_A_in_cylinder_frame = _batch_matvec(cylinder_directors,(triangle_vertex_A-cylinder_centers))
-    triangle_vertex_B_in_cylinder_frame = _batch_matvec(cylinder_directors,(triangle_vertex_B-cylinder_centers))
-    triangle_vertex_C_in_cylinder_frame = _batch_matvec(cylinder_directors,(triangle_vertex_C-cylinder_centers))
-
-    #sort cylinders by z coordinate (cylinder tangent direction)
-    pass
-
-@njit(cache=True)
-def _batch_rectanglular_prisim_triangle_intersection_check(cylinder_centers,cylinder_directors,cylinder_lengths,triangle_vertex_A,triangle_vertex_B,triangle_vertex_C):
+def _batch_cylinder_triangle_intersection_check(
+    cylinder_centers,
+    cylinder_directors,
+    cylinder_lengths,
+    triangle_vertex_A,
+    triangle_vertex_B,
+    triangle_vertex_C):
+    """
+    To be implemented
+    """
     pass
