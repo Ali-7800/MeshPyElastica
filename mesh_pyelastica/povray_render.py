@@ -25,24 +25,26 @@ from _povmacros import Stage, pyelastica_rod, sphere, cone, cylinder, plane, mes
 class PovrayScene:
     def __init__(
         self,
-        Povray_scene_dictionary,
-        multiprocessing_settings,
+        FPS,
+        times,
+        multiprocessing=True,
+        threads_per_agent=4,
         ) -> None:
         #initialize basic environment here
         self.static_objects = []
         self.dynamic_objects = []
         self.stage = Stage()
-        self.camera_ids = []
         self.n_cameras = 0
-        self.FPS = Povray_scene_dictionary["FPS"]
-        self.times = Povray_scene_dictionary["times"]
+        self.camera_ids = []
+        self.FPS = FPS
+        self.times = times
         self.runtime = self.times.max()
         self.total_frame = int(self.runtime * self.FPS)  # Number of frames for the scene video
         self.times_true = np.linspace(0, self.runtime, self.total_frame)  # Adjusted timescale
         self.interpolated_times = interpolate.interp1d(self.times, self.times, axis=0)(self.times_true)
         # Multiprocessing Configuration
-        self.multiprocessing= multiprocessing_settings["multiprocessing"]
-        self.threads_per_agent = multiprocessing_settings["threads_per_agent"]  # Number of thread use per rendering process.
+        self.multiprocessing= multiprocessing
+        self.threads_per_agent = threads_per_agent  # Number of thread use per rendering process.
         self.n_agents = multiprocessing.cpu_count() // 2  # number of parallel rendering.
 
 
@@ -55,8 +57,10 @@ class PovrayScene:
         sky=sky,
         name=name,
         )
-        self.camera_ids.append(self.n_cameras)
+        camera_id = self.n_cameras.copy()
+        self.camera_ids.append(camera_id)
         self.n_cameras += 1
+        return camera_id
     
     def add_light(self,
                   position,
@@ -64,15 +68,14 @@ class PovrayScene:
                   camera_id):
         self.stage.add_light(
             # camera light
+            camera_id=camera_id,
             position=position,
             color=color,
-            camera_id=camera_id,
         )
         
     def add_rod(self,
                 rod_data,
-                color_function,
-                transparency_function,
+                appearence_function,
                 ):
         """
         Append rod dynamic object to povray scene.
@@ -81,9 +84,8 @@ class PovrayScene:
         ----------
         rod_data: dictionary
             Should contain rod position and radius.
-        system_two: AllowedContactType
-            mesh surface object.
-
+        appearence_function: function
+            Should return values for rod color and transparency
         """
 
         rod_dynamic_object = [] #to store the rod povray scripts at each frame for later rendering
@@ -94,12 +96,12 @@ class PovrayScene:
         rs = interpolate.interp1d(self.times, rod_radius, axis=0)(self.times_true)
 
         for frame_number in range(self.total_frame):
-            current_color = color_function(frame_number/self.total_frame)
+            r,g,b,t = appearence_function(frame_number/self.total_frame)
             rod_at_current_frame = pyelastica_rod(
                 xs[frame_number],
                 rs[frame_number],
-                color="rgb<{0},{1},{2}>".format(current_color[0],current_color[1],current_color[2]),
-                transmit=transparency_function(frame_number/self.total_frame),
+                color="rgb<{0},{1},{2}>".format(r,g,b),
+                transmit=t,
                 interpolation="linear_spline",
                 deform=None,
                 tab="    ",
@@ -109,8 +111,7 @@ class PovrayScene:
 
     def add_sphere(self,
                    sphere_data,
-                   color_function,
-                   transparency_function,
+                   appearence_function,
                    static = False):
         
         if not static:
@@ -121,12 +122,12 @@ class PovrayScene:
             xs = interpolate.interp1d(self.times, sphere_position, axis=0)(self.times_true)
             rs = interpolate.interp1d(self.times, sphere_radius, axis=0)(self.times_true)
             for frame_number in range(self.total_frame):
-                color = color_function(frame_number/self.total_frame)
+                r,g,b,t = appearence_function(frame_number/self.total_frame)
                 sphere_at_current_frame = sphere(
                 xs[frame_number],
                 rs[frame_number],
-                color="rgb<{0},{1},{2}>".format(color[0],color[1],color[2]),
-                transmit=transparency_function(frame_number/self.total_frame),
+                color="rgb<{0},{1},{2}>".format(r,g,b),
+                transmit=t,
                 tab="    ",
                 no_shadow = False,
                 )
@@ -135,12 +136,12 @@ class PovrayScene:
         else:
             sphere_position = np.array(sphere_data["position"])  # shape: (3,)
             sphere_radius = sphere_data["radius"]  # float
-            color = color_function(0)
+            r,g,b,t = appearence_function(0)
             sphere_static_object = sphere(
                 xs,
                 rs,
-                color="rgb<{0},{1},{2}>".format(color[0],color[1],color[2]),
-                transmit=transparency_function(0),
+                color="rgb<{0},{1},{2}>".format(r,g,b),
+                transmit=t,
                 tab="    ",
                 no_shadow = False,
                 )
@@ -149,8 +150,7 @@ class PovrayScene:
     
     def add_cylinder(self,
                      cylinder_data,
-                     color_function,
-                     transparency_function,
+                     appearence_function,
                      static = False,):
         if not static:
             cylinder_dynamic_object = [] #to store the rod povray scripts at each frame for later rendering
@@ -160,13 +160,13 @@ class PovrayScene:
             xs = interpolate.interp1d(self.times, cylinder_position, axis=0)(self.times_true)
             rs = interpolate.interp1d(self.times, cylinder_radius, axis=0)(self.times_true)
             for frame_number in range(self.total_frame):
-                color = color_function(frame_number/self.total_frame)
+                r,g,b,t = appearence_function(frame_number/self.total_frame)
                 cylinder_at_current_frame = cylinder(
                                                     xs[frame_number,0,:],
                                                     xs[frame_number,1,:],
                                                     rs[frame_number],
-                                                    color="rgb<{0},{1},{2}>".format(color[0],color[1],color[2]),
-                                                    transmit=transparency_function(frame_number/self.total_frame),
+                                                    color="rgb<{0},{1},{2}>".format(r,g,b),
+                                                    transmit=t,
                                                     tab="    ",
                                                     no_shadow = False,
                                                     )
@@ -175,13 +175,13 @@ class PovrayScene:
         else:
             cylinder_position = np.array(cylinder_data["position"])  # shape: (2,3)
             cylinder_radius = np.array(cylinder_data["radius"])  # float
-            color = color_function(0)
+            r,g,b,t = appearence_function(0)
             cylinder_static_object = cylinder(
                                             xs[0,:],
                                             xs[1,:],
                                             rs,
-                                            color="rgb<{0},{1},{2}>".format(color[0],color[1],color[2]),
-                                            transmit=transparency_function(frame_number/self.total_frame),
+                                            color="rgb<{0},{1},{2}>".format(r,g,b),
+                                            transmit=t,
                                             tab="    ",
                                             no_shadow = False,
                                             )
@@ -189,15 +189,15 @@ class PovrayScene:
 
     def add_cone(self,
                 cone_data,
-                color_function,
-                transparency_function,
+                appearence_function,
+                static,
                 ):
         pass
 
     def add_plane(self,plane):
         pass
     
-    def add_mesh_object(
+    def add_mesh(
         self,
         mesh_data,
         static=False,

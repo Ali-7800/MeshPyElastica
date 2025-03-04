@@ -30,3 +30,6 @@ from mesh_pyelastica.matplotlib_visualization import (
 from mesh_pyelastica.povray_render import (
     PovrayScene,
 )
+from mesh_pyelastica.rendering_utils import (
+    constant_appearence_function
+)
