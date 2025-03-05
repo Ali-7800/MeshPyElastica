@@ -22,7 +22,7 @@ from tqdm import tqdm
 
 from mesh_pyelastica._povmacros import Stage, pyelastica_rod, sphere, cone, cylinder, plane, mesh, render
 
-class PovrayScene:
+class PovrayScene(Stage):
     def __init__(
         self,
         FPS,
@@ -31,10 +31,8 @@ class PovrayScene:
         multiprocessing_flag=True,
         threads_per_agent=4,
         ) -> None:
+
         #initialize basic environment here
-        self.static_objects = []
-        self.dynamic_objects = []
-        self.stage = Stage()
         self.default_script = '''
         #version 3.6; // 3.7;
         #default{ finish{ ambient 0.1 diffuse 0.9 }}
@@ -50,10 +48,11 @@ class PovrayScene:
         #include "functions.inc"
         #include "math.inc"
         #include "transforms.inc"
-        '''
-        self.default_script += "\nbackground{"+"color rgb<{0},{1},{2}>".format(background_color[0],background_color[1],background_color[2])+"}"
-        self.n_cameras = 0
-        self.camera_ids = []
+        ''' + "background{"+"color rgb<{0},{1},{2}>".format(background_color[0],background_color[1],background_color[2])+"}"
+        Stage.__init__(self,pre_scripts = self.default_script)
+
+        self.static_objects = []
+        self.dynamic_objects = []
         self.FPS = FPS
         self.times = times
         self.runtime = self.times.max()
@@ -65,32 +64,6 @@ class PovrayScene:
         if self.multiprocessing_flag:
             self.threads_per_agent = threads_per_agent  # Number of thread use per rendering process.
             self.n_agents = multiprocessing.cpu_count() // 2  # number of parallel rendering.
-
-
-    
-    def add_camera(self,location,angle,look_at,sky,name):
-        self.stage.add_camera(
-        location=location,
-        angle=angle,
-        look_at=look_at,
-        sky=sky,
-        name=name,
-        )
-        camera_id = self.n_cameras
-        self.camera_ids.append(camera_id)
-        self.n_cameras += 1
-        return camera_id
-    
-    def add_light(self,
-                  location,
-                  color,
-                  camera_id):
-        self.stage.add_light(
-            # camera light
-            camera_id=camera_id,
-            position=location,
-            color=color,
-        )
         
     def add_rod(self,
                 rod_data,
@@ -253,15 +226,60 @@ class PovrayScene:
                 )
             self.static_objects.append(mesh_static_object)
 
-    def render_frame(
+    def render_frames(
                 self,
                 output_images_directory,
-                rendering_name,
-                frame,
+                frames,
                 WIDTH = 1920,
                 HEIGHT = 1080,
                 DISPLAY_FRAMES = "Off",):
-        pass
+        batch = []
+        stage_scripts = self.generate_scripts()
+        for view_name in stage_scripts.keys():  # Make Directory
+            output_path = os.path.join(output_images_directory, view_name)
+            os.makedirs(output_path, exist_ok=True)
+        
+        # Colect povray scripts
+        for view_name, script in stage_scripts.items():
+            script += self.static_objects.copy() #add static objects to current stage script
+            output_path = os.path.join(output_images_directory, view_name)
+            for frame_number in tqdm(frames, desc="Scripting"):
+                frame_script = script.copy()
+                for dynamic_object in self.dynamic_objects:
+                    frame_script.append(dynamic_object[frame_number])
+
+                pov_script = "\n".join(frame_script)
+                # Write .pov script file
+                file_path = os.path.join(output_path, "frame_{:04d}".format(frame_number))
+                with open(file_path + ".pov", "w+") as f:
+                    f.write(pov_script)
+                batch.append(file_path)
+
+        # Process POVray
+        # For each frames, a 'png' image file is generated in OUTPUT_IMAGE_DIR directory.
+        pbar = tqdm(total=len(batch), desc="Rendering")  # Progress Bar
+        if self.multiprocessing_flag:
+            func = partial(
+                render,
+                width=WIDTH,
+                height=HEIGHT,
+                display=DISPLAY_FRAMES,
+                pov_thread=self.threads_per_agent,
+            )
+            with Pool(self.n_agents) as p:
+                for message in p.imap_unordered(func, batch):
+                    # (TODO) POVray error within child process could be an issue
+                    pbar.update()
+        else:
+            for filename in batch:
+                render(
+                    filename,
+                    width=WIDTH,
+                    height=HEIGHT,
+                    display=DISPLAY_FRAMES,
+                    pov_thread=multiprocessing.cpu_count(),
+                )
+                pbar.update()
 
     def render_video(
                     self,
@@ -271,14 +289,13 @@ class PovrayScene:
                     HEIGHT = 1080,
                     DISPLAY_FRAMES = "Off",):
         batch = []
-        stage_scripts = self.stage.generate_scripts()
+        stage_scripts = self.generate_scripts()
         for view_name in stage_scripts.keys():  # Make Directory
             output_path = os.path.join(output_images_directory, view_name)
             os.makedirs(output_path, exist_ok=True)
         
         # Colect povray scripts
-        for view_name, stage_script in stage_scripts.items():
-            script = [self.default_script,stage_script]
+        for view_name, script in stage_scripts.items():
             script += self.static_objects.copy() #add static objects to current stage script
             output_path = os.path.join(output_images_directory, view_name)
             for frame_number in tqdm(range(self.total_frame), desc="Scripting"):

@@ -520,7 +520,9 @@ class Stage:
 
     def add_camera(self, name, **kwargs):
         """Add camera (viewpoint)"""
+        camera_id = len(self.cameras)
         self.cameras.append(self.Camera(name=name, **kwargs))
+        return camera_id
 
     def add_light(self, camera_id=-1, **kwargs):
         """Add lighting and assign to camera
@@ -660,7 +662,7 @@ class Stage:
 
         Attributes
         ----------
-        position : list or tuple
+        location : list or tuple
             Position vector of light location. (length=3)
         color : str or list
             Color of the light.
@@ -668,17 +670,17 @@ class Stage:
             Example) color='White', color=[1,1,1]
         """
 
-        def __init__(self, position, color):
-            self.position = position
+        def __init__(self, location, color):
+            self.location = location
             self.color = color
             super().__init__()
 
         def update_script(self):
-            position = self._position2str(self.position)
+            location = self._position2str(self.location)
             color = self._color2str(self.color)
             cmds = []
             cmds.append("light_source{")
-            cmds.append(f"    {position}")
+            cmds.append(f"    {location}")
             cmds.append(f"    color {color}")
             cmds.append("}")
             self.str = "\n".join(cmds)

@@ -69,7 +69,11 @@ scene.add_mesh(
 )
 
 #render scene
-scene.render_video(
+scene.render_frames(
     output_images_directory = "data",
-    rendering_name="snake_on_simple_mesh_surface"
+    frames = [0,scene.total_frame]    
 )
+# scene.render_video(
+#     output_images_directory = "data",
+#     rendering_name="snake_on_simple_mesh_surface"
+# )
