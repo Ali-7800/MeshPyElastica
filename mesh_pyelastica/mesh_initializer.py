@@ -31,15 +31,15 @@ class Mesh:
         - Stores the indices of the vertices the comprise each face
         - Dimnesion: (n faces, 3 indices in mesh.vertices)
 
-    mesh.mesh_scale:
+    mesh.scale:
         - Stores the 3 dimensions of the smallest box that could fit the mesh.
         - Dimension: (3 spatial lengths)
 
-    mesh.mesh_center:
+    mesh.center:
         - Stores the coordinates of the position vector of the center of the smallest box that could fit the mesh.
         - Dimension: (3 spatial coordinates)
 
-    mesh.mesh_orientation:
+    mesh.orientation:
         - store the 3 orthonormal basis vectors that define the mesh orientation.
         - Dimension: (3 spatial coordinates, 3 orthonormal basis vectors)
         - Initial value: [[1,0,0],[0,1,0],[0,0,1]]
@@ -63,10 +63,10 @@ class Mesh:
         - By default, the mesh's center is at the origin;
           by calling this method, the mesh's center is translated to the given vector.
 
-    mesh.scale():
+    mesh.rescale():
     Parameters: {numpy.ndarray-(3 spatial constants)}
-    ex : mesh.scale(np.array([1,1,1]))
-        - This method scales the mesh by a given factor in respective axes.
+    ex : mesh.rescale(np.array([1,1,1]))
+        - This method rescales the mesh by a given factor in respective axes.
 
     mesh.rotate():
     Parameters: {rotation_axis: unit vector[numpy.ndarray-(3 spatial coordinates)], angle: in degrees[float]}
@@ -230,12 +230,12 @@ class Mesh:
         self.mesh = self.mesh.translate(target_center)
         self.update()
 
-    def scale(self, factor: np.ndarray) -> None:
+    def rescale(self, factor: np.ndarray) -> None:
         """
         Parameters: {numpy.ndarray-(3 spatial constants)}
-        ex : mesh.scale(np.array([1,1,1]))
+        ex : mesh.rescale(np.array([1,1,1]))
 
-        This method scales the mesh by the given factor.
+        This method rescales the mesh by the given factor.
         """
         self.mesh = self.mesh.scale(factor)
         self.update()

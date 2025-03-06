@@ -240,8 +240,8 @@ class PovrayScene(Stage):
             os.makedirs(output_path, exist_ok=True)
         
         # Colect povray scripts
-        for view_name, script in stage_scripts.items():
-            script += self.static_objects.copy() #add static objects to current stage script
+        for view_name, stage_script in stage_scripts.items():
+            script = [stage_script] + self.static_objects.copy() #add static objects to current stage script
             output_path = os.path.join(output_images_directory, view_name)
             for frame_number in tqdm(frames, desc="Scripting"):
                 frame_script = script.copy()
@@ -295,8 +295,8 @@ class PovrayScene(Stage):
             os.makedirs(output_path, exist_ok=True)
         
         # Colect povray scripts
-        for view_name, script in stage_scripts.items():
-            script += self.static_objects.copy() #add static objects to current stage script
+        for view_name, stage_script in stage_scripts.items():
+            script = [stage_script] + self.static_objects.copy() #add static objects to current stage script
             output_path = os.path.join(output_images_directory, view_name)
             for frame_number in tqdm(range(self.total_frame), desc="Scripting"):
                 frame_script = script.copy()

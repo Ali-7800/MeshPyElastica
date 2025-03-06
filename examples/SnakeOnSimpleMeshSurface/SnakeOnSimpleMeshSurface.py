@@ -17,7 +17,7 @@ class SimpleSurfaceCase(
 simple_surface_sim = SimpleSurfaceCase()
 period = 2
 b_coeff = np.array([3.4e-3, 3.3e-3, 4.2e-3, 2.6e-3, 3.6e-3, 3.5e-3, 1])
-final_time = (2 + 0.01) * period
+final_time = (20 + 0.01) * period
 base_length = 0.35
 density = 1000
 n_elem  = 50
@@ -50,7 +50,7 @@ nu = 3e-3
 direction = np.array([1.0, 0.0, 0.0])
 normal = np.array([0.0, 1.0, 0.0])
 binormal = np.cross(direction,normal)
-start = np.array([0.0,0.0,base_radius])
+start = np.array([0.0,0.0,-0.47])
 
 volume = base_area * base_length
 
@@ -74,9 +74,6 @@ simple_surface_sim.dampen(snake_rod).using(
     damping_constant=nu,
     time_step=dt,
 )
-
-
-
 
 # Add point torque on the rod    
 gravitational_acc = -9.80665
@@ -104,13 +101,13 @@ simple_surface_sim.add_forcing_to(snake_rod).using(
 # Seed random numbers for reproducibility
 rng = np.random.default_rng(seed=0)
 
-# Define a simple Gaussian surface
-n = 20
-x = np.linspace(-2.5, 2.5, num=n)
-y = np.linspace(-2.5, 2.5, num=n)
+# Define a simple Gaussian surface with some noise
+n = 40
+x = np.linspace(-3, 3, num=n)
+y = np.linspace(-3, 3, num=n)
 xx, yy = np.meshgrid(x, y)
-A, b = -0.25, 1
-zz = A * np.exp(-0.5 * ((xx / b) ** 2.0 + (yy / b) ** 2.0))
+A,a, b = -0.5, 2,1
+zz = A * np.exp(-0.5 * ((xx / a) ** 2.0 + (yy / b) ** 2.0)) - 0.01*np.random.uniform(size=xx.shape)
 
 # Get the points as a 2D NumPy array (N by 3)
 points = np.c_[xx.reshape(-1), yy.reshape(-1), zz.reshape(-1)]
@@ -132,11 +129,11 @@ static_mu_array = 0.0*np.array([mu, mu, mu])
 
 simple_surface_sim.detect_contact_between(snake_rod,mesh_surface).using(
         RodMeshSurfaceContactGridMethodWithAnisotropicFriction,
-        k=5.0e0,
+        k=5e0,
         nu=1e-1,
         gamma = 0.1,
         grid_dimension = 2,
-        exit_boundary_condition = False,
+        exit_boundary_condition = True,
         slip_velocity_tol=slip_velocity_tol,
         static_mu_array=static_mu_array,
         kinetic_mu_array=kinetic_mu_array,

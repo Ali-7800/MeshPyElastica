@@ -19,18 +19,13 @@ scene = PovrayScene(
 )
 
 # Add side viewpoint
+side_location = [6.0, 12.0, 5.0]
 side_camera_id = scene.add_camera(
-    location=[3.0, 3.0, 5.0],
+    location=side_location,
     angle=30,
     look_at=[0.0, 0.0, 0.0],
-    sky=[-1, 0, 0],
+    sky=[0, 0, 1],
     name="side",
-)
-
-scene.add_light(
-    camera_id = side_camera_id,
-    location = [3.0, 3.0, 5.0],
-    color = [1,1,1],
 )
 
 # Add top viewpoint
@@ -38,21 +33,15 @@ top_camera_id = scene.add_camera(
     location=[0.0, 0.0, 20.0],
     angle=30,
     look_at=[0.0, 0.0, 0.0],
-    sky=[-1, 0, 0],
+    sky=[0, 0, -1],
     name="top",
-)
-
-scene.add_light(
-    camera_id = top_camera_id,
-    location = [0.0, 0.0, 20.0],
-    color = [1,1,1],
 )
 
 #add sunlight
 scene.add_light(
-    camera_id=scene.camera_ids,
-    location = [1500, 2500, -1000],
-    color = [1,1,1],
+    camera_id=[side_camera_id,top_camera_id],
+    location = [-1, -1, 1],
+    color = [0.8,0.8,0.8],
 )
 
 
@@ -65,15 +54,15 @@ scene.add_rod(
 scene.add_mesh(
     mesh_data = data["mesh_surface_data"],
     static=True,
-    color=[199/255,77/255,50/255,0],
+    color=[1,1,1,0],
 )
 
 #render scene
-scene.render_frames(
-    output_images_directory = "data",
-    frames = [0,scene.total_frame]    
-)
-# scene.render_video(
+# scene.render_frames(
 #     output_images_directory = "data",
-#     rendering_name="snake_on_simple_mesh_surface"
+#     frames = [0,scene.total_frame-1]    
 # )
+scene.render_video(
+    output_images_directory = "data",
+    rendering_name="snake_on_simple_mesh_surface"
+)
