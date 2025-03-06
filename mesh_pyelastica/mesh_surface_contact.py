@@ -146,7 +146,7 @@ class RodMeshSurfaceContactGridMethod(NoContact):
         return apply_contact_numba(
             system_two.faces,
             system_two.face_normals,
-            system_two.faces_centers,
+            system_two.face_centers,
             self.element_position,
             system_one.director_collection,
             system_two.side_vectors,
