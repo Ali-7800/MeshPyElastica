@@ -16,6 +16,7 @@ scene = PovrayScene(
     FPS = 20,
     times = times,
     background_color = [1.0,1.0,1.0],
+    multiprocessing_flag=False,
 )
 
 # Add side viewpoint
@@ -64,5 +65,5 @@ scene.add_mesh(
 # )
 scene.render_video(
     output_images_directory = "data",
-    rendering_name="snake_on_simple_mesh_surface"
+    rendering_name="snake_on_simple_mesh_surface",
 )
