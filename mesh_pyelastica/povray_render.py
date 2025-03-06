@@ -341,5 +341,5 @@ class PovrayScene(Stage):
             imageset_path = os.path.join(output_images_directory, view_name)
             filename = rendering_name + "_" + view_name + ".mp4"
 
-            os.system(f"ffmpeg -r {self.FPS} -i {imageset_path}/frame_%04d.png {filename}")
+            os.system(f"ffmpeg -y -r {self.FPS} -i {imageset_path}/frame_%04d.png {filename}")
 
