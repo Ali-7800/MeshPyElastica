@@ -74,8 +74,9 @@ class Mesh:
         - This method rotates the mesh by a given angle about a given axis.
     """
 
-    def __init__(self, filepath: str) -> None:
+    def __init__(self, filepath: str,invert_normals=False) -> None:
         self.mesh = pv.PolyData() #empty mesh
+        self.invert_normals = invert_normals
         self.orientation_cube = pv.Cube()
         self.update()
 
@@ -86,7 +87,10 @@ class Mesh:
         after every method that might change the mesh attributes.
         """
         self.center = self.mesh.center
-        self.face_normals = self.face_normal_calculation(self.mesh.face_normals)
+        if self.invert_normals:
+            self.face_normals = -self.face_normal_calculation(self.mesh.face_normals)
+        else:
+            self.face_normals = self.face_normal_calculation(self.mesh.face_normals)
         self.faces = self.face_calculation(
             self.mesh.faces, self.mesh.points, self.mesh.n_faces
         )
@@ -268,8 +272,9 @@ class MeshFromFile(Mesh):
     - Please be sure to add .stl / .obj at the end of the filepath, if already present, ignore.
     """
 
-    def __init__(self, filepath: str) -> None:
+    def __init__(self, filepath: str,invert_normals=False) -> None:
         self.mesh = pv.read(filepath)
+        self.invert_normals = invert_normals
         self.orientation_cube = pv.Cube()
         self.update()
 
@@ -288,8 +293,9 @@ class Mesh2DFromPoints(Mesh):
     - points
     """
 
-    def __init__(self, points: np.ndarray) -> None:
+    def __init__(self, points: np.ndarray,invert_normals=False) -> None:
         cloud = pv.PolyData(points)
         self.mesh = cloud.delaunay_2d()
+        self.invert_normals = invert_normals
         self.orientation_cube = pv.Cube()
         self.update()
