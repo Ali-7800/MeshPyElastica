@@ -88,7 +88,7 @@ class PovrayScene(Stage):
         rs = interpolate.interp1d(self.times, rod_radius, axis=0)(self.times_true)
 
         for frame_number in range(self.total_frame):
-            r,g,b,t = appearence_function(frame_number/self.total_frame)
+            r,g,b,t = appearence_function(frame_number)
             rod_at_current_frame = pyelastica_rod(
                 xs[frame_number],
                 rs[frame_number],
@@ -114,7 +114,7 @@ class PovrayScene(Stage):
             xs = interpolate.interp1d(self.times, sphere_position, axis=0)(self.times_true)
             rs = interpolate.interp1d(self.times, sphere_radius, axis=0)(self.times_true)
             for frame_number in range(self.total_frame):
-                r,g,b,t = appearence_function(frame_number/self.total_frame)
+                r,g,b,t = appearence_function(frame_number)
                 sphere_at_current_frame = sphere(
                 xs[frame_number],
                 rs[frame_number],
@@ -152,7 +152,7 @@ class PovrayScene(Stage):
             xs = interpolate.interp1d(self.times, cylinder_position, axis=0)(self.times_true)
             rs = interpolate.interp1d(self.times, cylinder_radius, axis=0)(self.times_true)
             for frame_number in range(self.total_frame):
-                r,g,b,t = appearence_function(frame_number/self.total_frame)
+                r,g,b,t = appearence_function(frame_number)
                 cylinder_at_current_frame = cylinder(
                                                     xs[frame_number,0,:],
                                                     xs[frame_number,1,:],
