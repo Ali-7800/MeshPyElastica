@@ -130,8 +130,8 @@ class PovrayScene(Stage):
             sphere_radius = sphere_data["radius"]  # float
             r,g,b,t = appearence_function(0)
             sphere_static_object = sphere(
-                xs,
-                rs,
+                sphere_position,
+                sphere_radius,
                 color="rgb<{0},{1},{2}>".format(r,g,b),
                 transmit=t,
                 tab="    ",
@@ -169,9 +169,9 @@ class PovrayScene(Stage):
             cylinder_radius = np.array(cylinder_data["radius"])  # float
             r,g,b,t = appearence_function(0)
             cylinder_static_object = cylinder(
-                                            xs[0,:],
-                                            xs[1,:],
-                                            rs,
+                                            cylinder_position[0,:],
+                                            cylinder_position[1,:],
+                                            cylinder_radius,
                                             color="rgb<{0},{1},{2}>".format(r,g,b),
                                             transmit=t,
                                             tab="    ",
