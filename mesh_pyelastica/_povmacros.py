@@ -26,10 +26,10 @@ def pyelastica_rod(
     ----------
     x : numpy array
         Position vector
-        Expected shape: [num_time_step, 3, num_element]
+        Expected shape: [3, num_element]
     r : numpy array
         Radius vector
-        Expected shape: [num_time_step, num_element]
+        Expected shape: [num_element]
     color : str
         Color of the rod (default: Purple <0.45,0.39,1>)
     transmit : float
@@ -90,19 +90,19 @@ def ribbon(
     ----------
     x : numpy array
         Position vector
-        Expected shape: [num_time_step, 3, num_element+1]
+        Expected shape: [3, num_element+1]
     normal : numpy array
         Normal vector
-        Expected shape: [num_time_step, 3, num_element]
+        Expected shape: [3, num_element]
     binormal : numpy array
         biormal vector
-        Expected shape: [num_time_step, 3, num_element]
+        Expected shape: [3, num_element]
     a : numpy array
         width vector
-        Expected shape: [num_time_step, num_element]
+        Expected shape: [num_element]
     b : numpy array
         height vector
-        Expected shape: [num_time_step, num_element]
+        Expected shape: [num_element]
     color : str
         Color of the rod (default: Purple <0.45,0.39,1>)
     transmit : float
@@ -117,6 +117,7 @@ def ribbon(
     cmd : string
         Povray script
     """
+    
     assert interpolation in ["linear_spline", "b_spline", "cubic_spline"]
     tab = "    "
 
