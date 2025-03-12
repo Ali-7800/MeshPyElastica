@@ -20,7 +20,7 @@ import numpy as np
 from scipy import interpolate
 from tqdm import tqdm
 
-from mesh_pyelastica._povmacros import Stage, pyelastica_rod, sphere, cone, cylinder, plane, mesh, render
+from mesh_pyelastica._povmacros import Stage, pyelastica_rod, sphere, cone, cylinder, plane, mesh, render,rectangular_cross_section_rod
 
 class PovrayScene(Stage):
     def __init__(
@@ -96,6 +96,45 @@ class PovrayScene(Stage):
                 transmit=t,
                 interpolation="linear_spline",
                 deform=None,
+                tab="    ",
+            )
+            rod_dynamic_object.append(rod_at_current_frame)
+        self.dynamic_objects.append(rod_dynamic_object)
+    
+    def add_rectangular_cross_section_rod(self,
+                rod_data,
+                rod_width,
+                rod_thickeness,
+                appearence_function,
+                ):
+        """
+        Append rod dynamic object to povray scene.
+
+        Parameters
+        ----------
+        rod_data: dictionary
+            Should contain rod position and radius.
+        appearence_function: function
+            Should return values for rod color and transparency
+        """
+
+        rod_dynamic_object = [] #to store the rod povray scripts at each frame for later rendering
+        rod_position = np.array(rod_data["position"])  # shape: (timelength, 3, num_element+1)
+        rod_directors = np.array(rod_data["directors"]) # shape: (timelength, 3,3, num_element)
+
+        xs = interpolate.interp1d(self.times, rod_position, axis=0)(self.times_true)
+        rod_directors = interpolate.interp1d(self.times, rod_directors, axis=0)(self.times_true)
+
+        for frame_number in range(self.total_frame):
+            r,g,b,t = appearence_function(frame_number)
+            rod_at_current_frame = rectangular_cross_section_rod(
+                xs[frame_number],
+                rod_directors[frame_number],
+                rod_width,
+                rod_thickeness,
+                color="rgb<{0},{1},{2}>".format(r,g,b),
+                transmit=t,
+                interpolation="linear_spline",
                 tab="    ",
             )
             rod_dynamic_object.append(rod_at_current_frame)

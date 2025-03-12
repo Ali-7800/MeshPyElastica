@@ -70,8 +70,7 @@ def pyelastica_rod(
     cmd = "\n".join(lines)
     return cmd
 
-def ribbon(
-    lengths,
+def rectangular_cross_section_rod(
     x,
     directors,
     a,
@@ -81,28 +80,22 @@ def ribbon(
     interpolation="linear_spline",
     tab="    ",
 ):
-    """ribbon POVray script generator
+    """A prisim sweep POVray script generator
 
     Generates povray sphere_sweep object in string.
-    The ribbon is given with the element width (a) and height (b) and joint positions (x)
+    The rod is given with the element width (a) and thickeness (b) and joint positions (x)
 
     Parameters
     ----------
     x : numpy array
         Position vector
         Expected shape: [3, num_element+1]
-    normal : numpy array
-        Normal vector
-        Expected shape: [3, num_element]
-    binormal : numpy array
-        biormal vector
-        Expected shape: [3, num_element]
-    a : numpy array
-        width vector
-        Expected shape: [num_element]
-    b : numpy array
-        height vector
-        Expected shape: [num_element]
+    directors : numpy array
+        Expected shape: [3,3, num_element]
+    a : float
+        width value
+    b : float
+        thickeness value
     color : str
         Color of the rod (default: Purple <0.45,0.39,1>)
     transmit : float
@@ -117,26 +110,27 @@ def ribbon(
     cmd : string
         Povray script
     """
-
     assert interpolation in ["linear_spline", "b_spline", "cubic_spline"]
     tab = "    "
+    lengths =_batch_norm(x[:,1:]-x[:,:-1]) #compute lengths
 
     # Parameters
-    num_element = b.shape[0]
+    num_element = directors.shape[-1]
 
     lines = []
     for i in range(num_element):
+        directors[:,:,i] = np.array([[1,0,0],[0,0,-1],[0,1,0]])@directors[:,:,i] #rotate directors for POVray y up frame
         lines.append("prism {")
         lines.append(tab + "linear_sweep")
         lines.append(tab + f"{interpolation}")
         lines.append(tab + "0,")
         lines.append(tab + f"{lengths[i]},") #length
         lines.append(tab + "5,") #number of points in shape
-        lines.append(tab + f"<{a[i]},{b[i]}>,") #point 1
-        lines.append(tab + f"<{-a[i]},{b[i]}>,") #point 2
-        lines.append(tab + f"<{-a[i]},{-b[i]}>,") #point 3
-        lines.append(tab + f"<{a[i]},{-b[i]}>,") #point 4
-        lines.append(tab + f"<{a[i]},{b[i]}>") #point 1
+        lines.append(tab + f"<{a/2},{b/2}>,") #point 1
+        lines.append(tab + f"<{-a/2},{b/2}>,") #point 2
+        lines.append(tab + f"<{-a/2},{-b/2}>,") #point 3
+        lines.append(tab + f"<{a/2},{-b/2}>,") #point 4
+        lines.append(tab + f"<{a/2},{b/2}>") #point 1
         lines.append(tab + f"matrix <{directors[0,0,i]}, {directors[0,1,i]}, {directors[0,2,i]},")
         lines.append(tab + f"{directors[1,0,i]}, {directors[1,1,i]}, {directors[1,2,i]},")
         lines.append(tab + f"{directors[2,0,i]}, {directors[2,1,i]}, {directors[2,2,i]},")
