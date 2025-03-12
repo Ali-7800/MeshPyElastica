@@ -126,7 +126,7 @@ def ribbon(
 
     lines = []
     for i in range(num_element):
-        lines.append("prisim {")
+        lines.append("prism {")
         lines.append(tab + "linear_sweep")
         lines.append(tab + f"{interpolation}")
         lines.append(tab + f",<{x[0,i]},{x[1,i]},{x[2,i]}>,") #start point
