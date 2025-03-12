@@ -104,7 +104,7 @@ class PovrayScene(Stage):
     def add_rectangular_cross_section_rod(self,
                 rod_data,
                 rod_width,
-                rod_thickeness,
+                rod_thickness,
                 appearence_function,
                 ):
         """
@@ -131,7 +131,7 @@ class PovrayScene(Stage):
                 xs[frame_number],
                 rod_directors[frame_number],
                 rod_width,
-                rod_thickeness,
+                rod_thickness,
                 color="rgb<{0},{1},{2}>".format(r,g,b),
                 transmit=t,
                 interpolation="linear_spline",
