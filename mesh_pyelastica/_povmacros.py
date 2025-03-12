@@ -137,11 +137,11 @@ def ribbon(
         lines.append(tab + f"<{-a[i]},{-b[i]}>,") #point 3
         lines.append(tab + f"<{a[i]},{-b[i]}>,") #point 4
         lines.append(tab + f"<{a[i]},{b[i]}>") #point 1
-        lines.append(tab + f"translate <{x[0,i]},{x[1,i]},{x[2,i]}>") #start point
         lines.append(tab + f"matrix <{directors[0,0,i]}, {directors[0,1,i]}, {directors[0,2,i]},")
         lines.append(tab + f"{directors[1,0,i]}, {directors[1,1,i]}, {directors[1,2,i]},")
         lines.append(tab + f"{directors[2,0,i]}, {directors[2,1,i]}, {directors[2,2,i]},")
         lines.append(tab + f"0, 0, 0 >")
+        lines.append(tab + f"translate <{x[0,i]},{x[1,i]},{x[2,i]}>") #start point
         lines.append(tab + "texture{")
         lines.append(tab + tab + "pigment{ color %s transmit %f }" % (color, transmit))
         lines.append(tab + tab + "finish{ phong 1 }")
