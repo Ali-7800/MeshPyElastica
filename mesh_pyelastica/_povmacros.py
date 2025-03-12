@@ -122,7 +122,7 @@ def ribbon(
     tab = "    "
 
     # Parameters
-    num_element = r.shape[0]
+    num_element = b.shape[0]
 
     lines = []
     for i in range(num_element):
