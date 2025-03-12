@@ -70,6 +70,81 @@ def pyelastica_rod(
     cmd = "\n".join(lines)
     return cmd
 
+def ribbon(
+    x,
+    normal,
+    binormal,
+    a,
+    b,
+    color="rgb<0.45,0.39,1>",
+    transmit=0.0,
+    interpolation="linear_spline",
+    tab="    ",
+):
+     """ribbon POVray script generator
+
+    Generates povray sphere_sweep object in string.
+    The ribbon is given with the element width (a) and height (b) and joint positions (x)
+
+    Parameters
+    ----------
+    x : numpy array
+        Position vector
+        Expected shape: [num_time_step, 3, num_element+1]
+    normal : numpy array
+        Normal vector
+        Expected shape: [num_time_step, 3, num_element]
+    binormal : numpy array
+        biormal vector
+        Expected shape: [num_time_step, 3, num_element]
+    a : numpy array
+        width vector
+        Expected shape: [num_time_step, num_element]
+    b : numpy array
+        height vector
+        Expected shape: [num_time_step, num_element]
+    color : str
+        Color of the rod (default: Purple <0.45,0.39,1>)
+    transmit : float
+        Transparency (0.0 to 1.0).
+    interpolation : str
+        Interpolation method for sphere_sweep
+        Supporting type: 'linear_spline', 'b_spline', 'cubic_spline'
+        (default: linear_spline)
+
+    Returns
+    -------
+    cmd : string
+        Povray script
+    """
+    assert interpolation in ["linear_spline", "b_spline", "cubic_spline"]
+    tab = "    "
+
+    # Parameters
+    num_element = r.shape[0]
+
+    lines = []
+    for i in range(num_element):
+        lines.append("prisim {")
+        lines.append(tab + "linear_sweep")
+        lines.append(tab + f"{interpolation}")
+        lines.append(tab + f",<{x[0,i]},{x[1,i]},{x[2,i]}>,") #start point
+        lines.append(tab + f",<{x[0,i+1]},{x[1,i+1]},{x[2,i+1]}>,") #end point
+        lines.append(tab + "5,") #number of points in shape
+        lines.append(tab + f",<{x[0,i]+a*normal[0,i]+b*binormal[0,i]},{x[1,i]+a*normal[1,i]+b*binormal[1,i]},{x[2,i]+a*normal[2,i]+b*binormal[2,i]}>,") #point 1
+        lines.append(tab + f",<{x[0,i]-a*normal[0,i]+b*binormal[0,i]},{x[1,i]-a*normal[1,i]+b*binormal[1,i]},{x[2,i]-a*normal[2,i]+b*binormal[2,i]}>,") #point 1
+        lines.append(tab + f",<{x[0,i]-a*normal[0,i]-b*binormal[0,i]},{x[1,i]-a*normal[1,i]-b*binormal[1,i]},{x[2,i]-a*normal[2,i]-b*binormal[2,i]}>,") #point 1
+        lines.append(tab + f",<{x[0,i]+a*normal[0,i]-b*binormal[0,i]},{x[1,i]+a*normal[1,i]-b*binormal[1,i]},{x[2,i]+a*normal[2,i]-b*binormal[2,i]}>,") #point 1
+        lines.append(tab + f",<{x[0,i]+a*normal[0,i]+b*binormal[0,i]},{x[1,i]+a*normal[1,i]+b*binormal[1,i]},{x[2,i]+a*normal[2,i]+b*binormal[2,i]}>,") #point 1
+        lines.append(tab + "texture{")
+        lines.append(tab + tab + "pigment{ color %s transmit %f }" % (color, transmit))
+        lines.append(tab + tab + "finish{ phong 1 }")
+        lines.append(tab + "}")
+        lines.append(tab + "}\n")
+    cmd = "\n".join(lines)
+    return cmd
+
+
 def sphere(
     x,
     r,
