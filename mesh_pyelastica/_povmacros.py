@@ -132,11 +132,11 @@ def ribbon(
         lines.append(tab + f",<{x[0,i]},{x[1,i]},{x[2,i]}>,") #start point
         lines.append(tab + f",<{x[0,i+1]},{x[1,i+1]},{x[2,i+1]}>,") #end point
         lines.append(tab + "5,") #number of points in shape
-        lines.append(tab + f",<{x[0,i]+a*normal[0,i]+b*binormal[0,i]},{x[1,i]+a*normal[1,i]+b*binormal[1,i]},{x[2,i]+a*normal[2,i]+b*binormal[2,i]}>,") #point 1
-        lines.append(tab + f",<{x[0,i]-a*normal[0,i]+b*binormal[0,i]},{x[1,i]-a*normal[1,i]+b*binormal[1,i]},{x[2,i]-a*normal[2,i]+b*binormal[2,i]}>,") #point 1
-        lines.append(tab + f",<{x[0,i]-a*normal[0,i]-b*binormal[0,i]},{x[1,i]-a*normal[1,i]-b*binormal[1,i]},{x[2,i]-a*normal[2,i]-b*binormal[2,i]}>,") #point 1
-        lines.append(tab + f",<{x[0,i]+a*normal[0,i]-b*binormal[0,i]},{x[1,i]+a*normal[1,i]-b*binormal[1,i]},{x[2,i]+a*normal[2,i]-b*binormal[2,i]}>,") #point 1
-        lines.append(tab + f",<{x[0,i]+a*normal[0,i]+b*binormal[0,i]},{x[1,i]+a*normal[1,i]+b*binormal[1,i]},{x[2,i]+a*normal[2,i]+b*binormal[2,i]}>,") #point 1
+        lines.append(tab + f",<{x[0,i]+a[i]*normal[0,i]+b[i]*binormal[0,i]},{x[1,i]+a[i]*normal[1,i]+b[i]*binormal[1,i]},{x[2,i]+a[i]*normal[2,i]+b[i]*binormal[2,i]}>,") #point 1
+        lines.append(tab + f",<{x[0,i]-a[i]*normal[0,i]+b[i]*binormal[0,i]},{x[1,i]-a[i]*normal[1,i]+b[i]*binormal[1,i]},{x[2,i]-a[i]*normal[2,i]+b[i]*binormal[2,i]}>,") #point 1
+        lines.append(tab + f",<{x[0,i]-a[i]*normal[0,i]-b[i]*binormal[0,i]},{x[1,i]-a[i]*normal[1,i]-b[i]*binormal[1,i]},{x[2,i]-a[i]*normal[2,i]-b[i]*binormal[2,i]}>,") #point 1
+        lines.append(tab + f",<{x[0,i]+a[i]*normal[0,i]-b[i]*binormal[0,i]},{x[1,i]+a[i]*normal[1,i]-b[i]*binormal[1,i]},{x[2,i]+a[i]*normal[2,i]-b[i]*binormal[2,i]}>,") #point 1
+        lines.append(tab + f",<{x[0,i]+a[i]*normal[0,i]+b[i]*binormal[0,i]},{x[1,i]+a[i]*normal[1,i]+b[i]*binormal[1,i]},{x[2,i]+a[i]*normal[2,i]+b[i]*binormal[2,i]}>,") #point 1
         lines.append(tab + "texture{")
         lines.append(tab + tab + "pigment{ color %s transmit %f }" % (color, transmit))
         lines.append(tab + tab + "finish{ phong 1 }")
