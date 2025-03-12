@@ -81,7 +81,7 @@ def ribbon(
     interpolation="linear_spline",
     tab="    ",
 ):
-     """ribbon POVray script generator
+    """ribbon POVray script generator
 
     Generates povray sphere_sweep object in string.
     The ribbon is given with the element width (a) and height (b) and joint positions (x)
@@ -117,7 +117,7 @@ def ribbon(
     cmd : string
         Povray script
     """
-    
+
     assert interpolation in ["linear_spline", "b_spline", "cubic_spline"]
     tab = "    "
 
