@@ -7,6 +7,7 @@ This module includes utility methods to support POVray rendering.
 import subprocess
 from collections import defaultdict
 from elastica._linalg import (_batch_norm)
+import numpy as np
 
 
 def pyelastica_rod(
