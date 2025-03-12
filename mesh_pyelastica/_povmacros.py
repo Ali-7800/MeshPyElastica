@@ -71,9 +71,9 @@ def pyelastica_rod(
     return cmd
 
 def ribbon(
+    lengths,
     x,
-    normal,
-    binormal,
+    directors,
     a,
     b,
     color="rgb<0.45,0.39,1>",
@@ -129,14 +129,19 @@ def ribbon(
         lines.append("prism {")
         lines.append(tab + "linear_sweep")
         lines.append(tab + f"{interpolation}")
-        lines.append(tab + f",<{x[0,i]},{x[1,i]},{x[2,i]}>,") #start point
-        lines.append(tab + f",<{x[0,i+1]},{x[1,i+1]},{x[2,i+1]}>,") #end point
+        lines.append(tab + "0,")
+        lines.append(tab + f"{lengths[i]},") #length
         lines.append(tab + "5,") #number of points in shape
-        lines.append(tab + f",<{x[0,i]+a[i]*normal[0,i]+b[i]*binormal[0,i]},{x[1,i]+a[i]*normal[1,i]+b[i]*binormal[1,i]},{x[2,i]+a[i]*normal[2,i]+b[i]*binormal[2,i]}>,") #point 1
-        lines.append(tab + f",<{x[0,i]-a[i]*normal[0,i]+b[i]*binormal[0,i]},{x[1,i]-a[i]*normal[1,i]+b[i]*binormal[1,i]},{x[2,i]-a[i]*normal[2,i]+b[i]*binormal[2,i]}>,") #point 1
-        lines.append(tab + f",<{x[0,i]-a[i]*normal[0,i]-b[i]*binormal[0,i]},{x[1,i]-a[i]*normal[1,i]-b[i]*binormal[1,i]},{x[2,i]-a[i]*normal[2,i]-b[i]*binormal[2,i]}>,") #point 1
-        lines.append(tab + f",<{x[0,i]+a[i]*normal[0,i]-b[i]*binormal[0,i]},{x[1,i]+a[i]*normal[1,i]-b[i]*binormal[1,i]},{x[2,i]+a[i]*normal[2,i]-b[i]*binormal[2,i]}>,") #point 1
-        lines.append(tab + f",<{x[0,i]+a[i]*normal[0,i]+b[i]*binormal[0,i]},{x[1,i]+a[i]*normal[1,i]+b[i]*binormal[1,i]},{x[2,i]+a[i]*normal[2,i]+b[i]*binormal[2,i]}>,") #point 1
+        lines.append(tab + f"<{a[i]},{b[i]}>,") #point 1
+        lines.append(tab + f"<{-a[i]},{b[i]}>,") #point 2
+        lines.append(tab + f"<{-a[i]},{-b[i]}>,") #point 3
+        lines.append(tab + f"<{a[i]},{-b[i]}>,") #point 4
+        lines.append(tab + f"<{a[i]},{b[i]}>,") #point 1
+        lines.append(tab + f"translate <{x[0,i]},{x[1,i]},{x[2,i]}>,") #start point
+        lines.append(tab + f"matrix <{directors[0,0,i]}, {directors[0,1,i]}, {directors[0,2,i]},")
+        lines.append(tab + f"{directors[1,0,i]}, {directors[1,1,i]}, {directors[1,2,i]},")
+        lines.append(tab + f"{directors[2,0,i]}, {directors[2,1,i]}, {directors[2,2,i]},")
+        lines.append(tab + f"0, 0, 0 >")
         lines.append(tab + "texture{")
         lines.append(tab + tab + "pigment{ color %s transmit %f }" % (color, transmit))
         lines.append(tab + tab + "finish{ phong 1 }")
