@@ -24,12 +24,3 @@ from mesh_pyelastica.mesh_initializer import (
 from mesh_pyelastica.mesh_surface_integrator import (
     mesh_surface_integrate,
 )
-from mesh_pyelastica.matplotlib_visualization import (
-    plot_video_with_surface
-)
-from mesh_pyelastica.povray_render import (
-    PovrayScene,
-)
-from mesh_pyelastica.rendering_utils import (
-    constant_appearence_function
-)

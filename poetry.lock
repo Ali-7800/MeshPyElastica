@@ -1390,6 +1390,29 @@ files = [
 ]
 
 [[package]]
+name = "svt"
+version = "0.0.1"
+description = "Python software for scientific visualizations and renderings."
+optional = true
+python-versions = ">=3.10,<3.12"
+groups = ["main"]
+markers = "extra == \"examples\""
+files = []
+develop = false
+
+[package.dependencies]
+matplotlib = "^3.3.2"
+numpy = "^1.19.2"
+scipy = "^1.5.2"
+tqdm = "^4.61.1"
+
+[package.source]
+type = "git"
+url = "ssh://git@github.com/Ali-7800/SVT.git"
+reference = "main"
+resolved_reference = "e6087139f620e9e360f51b05a57d42ee543d39f3"
+
+[[package]]
 name = "tomli"
 version = "2.2.1"
 description = "A lil' TOML parser"
@@ -1535,7 +1558,10 @@ matplotlib = ">=2.0.0"
 numpy = ["numpy (>=1.9)"]
 web = ["wslink (>=1.0.4)"]
 
+[extras]
+examples = ["svt"]
+
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10,<3.12"
-content-hash = "b4e38c226e76961fd47408aa172ce4ee320c68c19f5286fe01ad1c429ed29b5c"
+content-hash = "0aeb30a3086f4bc2cab306984ca936a287472db87ed50b15c9236b0ff3683ae8"

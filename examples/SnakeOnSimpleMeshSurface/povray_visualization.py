@@ -1,4 +1,4 @@
-from mesh_pyelastica import (
+from svt import (
     PovrayScene,
     constant_appearence_function,
 )
