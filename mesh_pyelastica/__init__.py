@@ -24,3 +24,6 @@ from mesh_pyelastica.mesh_initializer import (
 from mesh_pyelastica.mesh_surface_integrator import (
     mesh_surface_integrate,
 )
+from mesh_pyelastica.mesh_forcing import (
+    MeshRigidBodyPointSpring,
+)
