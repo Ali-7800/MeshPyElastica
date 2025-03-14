@@ -334,7 +334,7 @@ def apply_contact_numba(
 
     if len(face_idx_array) > 0:
         element_position_contacts = element_position[:, position_idx_array]
-        element_directors_contacts = element_directors[:, :, position_idx_array]
+        # element_directors_contacts = element_directors[:, :, position_idx_array]
         contact_face_centers = face_centers[:, face_idx_array]
         normals_on_elements = face_normals[:, face_idx_array]
         radius_contacts = radius[position_idx_array]
@@ -349,7 +349,7 @@ def apply_contact_numba(
         contact_faces_side_BC = contact_faces_side_vectors[:, 2, :]
     else:
         element_position_contacts = element_position
-        element_directors_contacts = element_directors
+        # element_directors_contacts = element_directors
         contact_face_centers = np.zeros_like(element_position)
         normals_on_elements = np.zeros_like(element_position)
         radius_contacts = radius

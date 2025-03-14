@@ -6,7 +6,6 @@ from elastica.contact_utils import (
 from elastica._linalg import (
     _batch_dot,
     _batch_norm,
-    _batch_matvec,
 )
 from mesh_pyelastica.mesh_surface_integrator import BoundaryError
 
@@ -44,7 +43,7 @@ def _find_faces_from_2D_grid(
             face_idx_element_no_duplicates = surface_grid[
                 (int(grid_position[0, i]), int(grid_position[1, i]))
             ]
-        except:
+        except KeyError:
             face_idx_element_no_duplicates = np.empty((0))
             if (exit_boundary_condition) and (face_idx_element_no_duplicates.size == 0):
                 raise BoundaryError(
@@ -97,7 +96,7 @@ def _find_faces_from_3D_grid(
                     int(grid_position[2, i]),
                 )
             ]
-        except:
+        except KeyError:
             face_idx_element_no_duplicates = np.empty((0))
             if (exit_boundary_condition) and (face_idx_element_no_duplicates.size == 0):
                 raise BoundaryError(

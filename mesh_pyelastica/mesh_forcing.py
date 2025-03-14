@@ -36,7 +36,7 @@ class MeshRigidBodyPointSpring(NoForces):
         """
         try:
             self.block_size = len(k)
-        except:
+        except TypeError:
             self.block_size = 1
         if self.block_size == 1:
             self.k = [k]

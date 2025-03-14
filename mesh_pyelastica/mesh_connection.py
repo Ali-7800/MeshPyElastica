@@ -1,5 +1,5 @@
 __doc__ = """ Module containing joint classes to connect rods and mesh rigid bodies together. """
-__all__ = ["MeshFreeJoint"]
+__all__ = ["MeshRigidBodyRodFreeJoint"]
 
 from elastica.typing import SystemType
 from elastica._rotations import _skew_symmetrize
