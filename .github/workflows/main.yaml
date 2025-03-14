@@ -3,6 +3,14 @@ name: CI
 
 # Controls when the action will run.
 on: [push, pull_request]
+# Older settings:
+# Triggers the workflow on push request events for the master branch,
+# and pull request events for all branches.
+#on:
+#  push:
+#    branches: [ master ]
+#  pull_request:
+#    branches: [ '**' ]
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
@@ -12,22 +20,22 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        python-version: ["3.8", "3.9", "3.10"]
+        python-version: ["3.10", "3.11"]
         os: [ubuntu-latest, macos-latest] #, windows-latest] # Run macos tests if really required, since they charge 10 times more for macos
         include:
           - os: ubuntu-latest
             path: ~/.cache/pip
           - os: macos-latest
             path: ~/Library/Caches/pip
-    #          - os: windows-latest
-    #            path: ~\AppData\Local\pip\Cache
+          #- os: windows-latest
+          #  path: ~\AppData\Local\pip\Cache
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v2
       # Ref: https://docs.github.com/en/free-pro-team@latest/actions/guides/building-and-testing-python
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v2.2.2
+        uses: actions/setup-python@v4.2.0
         with:
           python-version: ${{ matrix.python-version }}
       # You can test your matrix by printing the current Python version
@@ -49,7 +57,7 @@ jobs:
           poetry install
       # Runs a single command using the runners shell
       - name: Welcome message
-        run: echo Hello, world! Welcome MagnetoPyElastica Build, lets start testing!
+        run: echo Hello, world! Welcome PyElastica Build, lets start testing!
       # Run style checks (black and flake8)
       - name: Run style checks
         run: |
@@ -58,11 +66,11 @@ jobs:
       - name: Run tests
         run: |
           make test
-  report-coverage:  # Report coverage from python 3.8 and mac-os. May change later
+  report-coverage:  # Report coverage from python 3.10 and mac-os. May change later
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        python-version: ["3.8"]
+        python-version: ["3.10"]
         os: [macos-latest]
         include:
           - os: macos-latest
@@ -70,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v2
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v2.2.2
+        uses: actions/setup-python@v4.2.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install Poetry
@@ -94,6 +102,6 @@ jobs:
         run: |
           make test_coverage_xml
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v2
+        uses: codecov/codecov-action@v3
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
