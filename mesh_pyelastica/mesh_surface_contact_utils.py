@@ -247,4 +247,3 @@ def _batch_cylinder_triangle_intersection_check(
     """
     To be implemented
     """
-    pass

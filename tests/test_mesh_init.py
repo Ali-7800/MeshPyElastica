@@ -6,7 +6,6 @@ from mesh_pyelastica import (
     MeshFromFile,
 )
 import numpy as np
-import pyvista as pv
 from numpy.testing import assert_allclose
 from sys import platform
 

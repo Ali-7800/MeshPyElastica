@@ -10,7 +10,6 @@ from elastica.timestepper.__init__ import extend_stepper_interface
 
 class BoundaryError(Exception):
     "Raised when rod leaves surface grid boundary"
-    pass
 
 
 # TODO Improve interface of this function to take args and kwargs for ease of use

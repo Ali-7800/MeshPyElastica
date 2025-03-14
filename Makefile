@@ -1,7 +1,7 @@
 #* Variables
 PYTHON := python3
 PYTHONPATH := `pwd`
-AUTOFLAKE8_ARGS := -r --exclude '__init__.py' --keep-pass-after-docstring
+AUTOFLAKE8_ARGS := -r --exclude '__init__.py'
 #* Poetry
 .PHONY: poetry-download
 poetry-download:
