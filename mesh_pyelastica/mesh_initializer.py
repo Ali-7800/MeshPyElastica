@@ -2,7 +2,7 @@ __doc__ = """ Mesh Initializer using Pyvista """
 
 import pyvista as pv
 import numpy as np
-import os
+
 
 class Mesh:
     """
@@ -26,7 +26,7 @@ class Mesh:
     mesh.face_centers:
         - Stores the coordinates of the position vector of each of the n face centers.
         - Dimension: (3 spatial coordinates, n faces)
-    
+
     mesh.face_indices:
         - Stores the indices of the vertices the comprise each face
         - Dimnesion: (n faces, 3 indices in mesh.vertices)
@@ -43,7 +43,7 @@ class Mesh:
         - store the 3 orthonormal basis vectors that define the mesh orientation.
         - Dimension: (3 spatial coordinates, 3 orthonormal basis vectors)
         - Initial value: [[1,0,0],[0,1,0],[0,0,1]]
-    
+
     Methods:
     --------
 
@@ -74,11 +74,10 @@ class Mesh:
         - This method rotates the mesh by a given angle about a given axis.
     """
 
-    def __init__(self, filepath: str,invert_normals=False) -> None:
-        self.mesh = pv.PolyData() #empty mesh
+    def __init__(self, invert_normals=False) -> None:
+        self.mesh = None  # empty mesh
         self.invert_normals = invert_normals
         self.orientation_cube = pv.Cube()
-        self.update()
 
     def update(self) -> None:
         """
@@ -87,25 +86,37 @@ class Mesh:
         after every method that might change the mesh attributes.
         """
         self.center = self.mesh.center
-        if self.invert_normals:
-            self.face_normals = -self.face_normal_calculation(self.mesh.face_normals)
-        else:
-            self.face_normals = self.face_normal_calculation(self.mesh.face_normals)
-        self.faces = self.face_calculation(
+        self.faces, self.n_faces = self.face_calculation(
             self.mesh.faces, self.mesh.points, self.mesh.n_faces
         )
+        if self.invert_normals:
+            self.face_normals = -self.face_normal_calculation(
+                self.mesh.faces,
+                self.mesh.face_normals,
+                self.n_faces,
+                self.mesh.n_faces,
+            )
+        else:
+            self.face_normals = self.face_normal_calculation(
+                self.mesh.faces,
+                self.mesh.face_normals,
+                self.n_faces,
+                self.mesh.n_faces,
+            )
         self.vertices = self.mesh.points
         self.vertex_normals = self.mesh.active_normals
         self.texture_vertices = self.mesh.active_t_coords
-        self.face_indices = self.face_indices_calculation(self.mesh.faces,self.mesh.n_faces)
-        self.face_centers = self.face_center_calculation(self.faces, self.mesh.n_faces)
+        self.face_indices = self.face_indices_calculation(
+            self.mesh.faces, self.n_faces, self.mesh.n_faces
+        )
+        self.face_centers = self.face_center_calculation(self.faces, self.n_faces)
         self.scale = self.scale_calculation(self.mesh.bounds)
         self.orientation = self.orientation_calculation(
             self.orientation_cube.face_normals
         )
 
     def face_calculation(
-        self, pvfaces: np.ndarray, meshpoints: np.ndarray, n_faces: int
+        self, pvfaces: np.ndarray, meshpoints: np.ndarray, n_pv_faces: int
     ) -> np.ndarray:
         """
         This function converts the faces from pyvista to pyelastica geometry
@@ -135,34 +146,99 @@ class Mesh:
         - This function works only if each face of the mesh has equal no. of vertices i.e
           all the faces of the mesh has similar geometry.
         """
-        n_of_vertices_in_each_face = pvfaces[0]
-        faces = np.zeros((3, n_of_vertices_in_each_face, n_faces))
-        vertice_no = 0
+        vertex_no = 0
+        n_faces = 0
+        faces_temp = []
+        for i in range(n_pv_faces):
+            if pvfaces[vertex_no] == 3:
+                vertex_no += 1
+                # this current face is a triangle
+                n_faces += 1
+                face = []
+                for j in range(3):
+                    face.append(meshpoints[pvfaces[vertex_no + j]])
+                vertex_no += 3
+                faces_temp.append(face)
+            else:
+                vertex_no += 1
+                # this current face is a square so we subdivide into two triangles
+                n_faces += 2
+                face_1 = []
+                face_2 = []
+                # first triangle
+                face_1.append(meshpoints[pvfaces[vertex_no]])
+                face_1.append(meshpoints[pvfaces[vertex_no + 1]])
+                face_1.append(meshpoints[pvfaces[vertex_no + 2]])
 
+                # second triangle
+                face_2.append(meshpoints[pvfaces[vertex_no]])
+                face_2.append(meshpoints[pvfaces[vertex_no + 2]])
+                face_2.append(meshpoints[pvfaces[vertex_no + 3]])
+
+                faces_temp.append(face_1)
+                faces_temp.append(face_2)
+                vertex_no += 4
+
+        faces = np.zeros((3, 3, n_faces))
         for i in range(n_faces):
-            vertice_no += 1
-            for j in range(n_of_vertices_in_each_face):
-                faces[..., j, i] = meshpoints[pvfaces[vertice_no]]
-                vertice_no += 1
+            for j in range(3):
+                faces[..., j, i] = faces_temp[i][j]
 
-        return faces
-    
-    def face_indices_calculation(self,pvfaces: np.ndarray,n_faces:int):
-        n_faces = self.mesh.n_faces
+        return faces, n_faces
+
+    def face_indices_calculation(
+        self, pvfaces: np.ndarray, n_faces: int, n_pv_faces: int
+    ):
         face_indices = np.zeros((n_faces, 3))
-        offset = 1
-        for i in range(n_faces):
-            face_indices[i, :] = pvfaces[offset : offset + 3]
-            offset += 4
+        vertex_no = 0
+        face_count = 0
+        for i in range(n_pv_faces):
+            if pvfaces[vertex_no] == 3:
+                # face is a triangle
+                face_indices[face_count, :] = pvfaces[
+                    [vertex_no + 1, vertex_no + 2, vertex_no + 3]
+                ]
+                vertex_no += 4
+                face_count += 1
+            else:
+                # face is a square
+                face_indices[face_count, :] = pvfaces[
+                    [vertex_no + 1, vertex_no + 2, vertex_no + 3]
+                ]
+                face_indices[face_count + 1, :] = pvfaces[
+                    [vertex_no + 1, vertex_no + 3, vertex_no + 4]
+                ]
+                vertex_no += 5
+                face_count += 2
         return face_indices
 
-    def face_normal_calculation(self, pyvista_face_normals: np.ndarray) -> np.ndarray:
+    def face_normal_calculation(
+        self,
+        pvfaces: np.ndarray,
+        pyvista_face_normals: np.ndarray,
+        n_faces: int,
+        n_pv_faces: int,
+    ) -> np.ndarray:
         """
         This function converts the face normals from pyvista to pyelastica geometry,
-        in pyelastica the face are stored in the format of (n_faces, 3 spatial coordinates),
+        in pyelastica the face are stored in the format of (n_pv_faces, 3 spatial coordinates),
         this is converted into (3 spatial coordinates, n_faces).
         """
-        face_normals = np.transpose(pyvista_face_normals)
+        vertex_no = 0
+        face_count = 0
+        face_normals = np.zeros((3, n_faces))
+        for i in range(n_pv_faces):
+            if pvfaces[vertex_no] == 3:
+                # face is a triangle
+                vertex_no += 4
+                face_normals[:, face_count] = pyvista_face_normals[i, :]
+                face_count += 1
+            else:
+                # face is a square, both triangles share same normal
+                vertex_no += 5
+                face_normals[:, face_count] = pyvista_face_normals[i, :]
+                face_normals[:, face_count + 1] = pyvista_face_normals[i, :]
+                face_count += 2
 
         return face_normals
 
@@ -175,9 +251,8 @@ class Mesh:
 
         for i in range(n_faces):
             for j in range(3):
-                vertices = len(faces[j][..., i])
                 temp_sum = faces[j][..., i].sum()
-                face_centers[j][i] = temp_sum / vertices
+                face_centers[j][i] = temp_sum / 3
 
         return face_centers
 
@@ -256,6 +331,7 @@ class Mesh:
         self.orientation_cube = self.orientation_cube.rotate_vector(axis, angle)
         self.update()
 
+
 class MeshFromFile(Mesh):
     """
     This mesh initializer class uses pyvista to import mesh files in the
@@ -272,11 +348,12 @@ class MeshFromFile(Mesh):
     - Please be sure to add .stl / .obj at the end of the filepath, if already present, ignore.
     """
 
-    def __init__(self, filepath: str,invert_normals=False) -> None:
+    def __init__(self, filepath: str, invert_normals=False) -> None:
         self.mesh = pv.read(filepath)
         self.invert_normals = invert_normals
         self.orientation_cube = pv.Cube()
         self.update()
+
 
 class Mesh2DFromPoints(Mesh):
     """
@@ -293,7 +370,7 @@ class Mesh2DFromPoints(Mesh):
     - points
     """
 
-    def __init__(self, points: np.ndarray,invert_normals=False) -> None:
+    def __init__(self, points: np.ndarray, invert_normals=False) -> None:
         cloud = pv.PolyData(points)
         self.mesh = cloud.delaunay_2d()
         self.invert_normals = invert_normals

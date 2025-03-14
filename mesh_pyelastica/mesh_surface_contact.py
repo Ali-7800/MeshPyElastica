@@ -69,11 +69,13 @@ class RodMeshSurfaceContactGridMethod(NoContact):
         self.surface_tol = 1e-4
         if grid_dimension == 2:
             self.find_faces_from_grid = partial(
-                _find_faces_from_2D_grid, exit_boundary_condition=exit_boundary_condition
+                _find_faces_from_2D_grid,
+                exit_boundary_condition=exit_boundary_condition,
             )
         elif grid_dimension == 3:
             self.find_faces_from_grid = partial(
-                _find_faces_from_3D_grid, exit_boundary_condition=exit_boundary_condition
+                _find_faces_from_3D_grid,
+                exit_boundary_condition=exit_boundary_condition,
             )
         else:
             raise (
@@ -162,8 +164,9 @@ class RodMeshSurfaceContactGridMethod(NoContact):
         )
 
 
-
-class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(RodMeshSurfaceContactGridMethod):
+class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(
+    RodMeshSurfaceContactGridMethod
+):
     """
     This class is for applying contact forces between a rod and a mesh surface
     with anisotropic friction.
@@ -188,8 +191,8 @@ class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(RodMeshSurfaceConta
         self,
         k: float,
         nu: float,
-        slip_velocity_tol:float,
-        gamma:float,
+        slip_velocity_tol: float,
+        gamma: float,
         grid_dimension: int,
         exit_boundary_condition: bool,
         static_mu_array: np.ndarray,
@@ -217,7 +220,9 @@ class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(RodMeshSurfaceConta
             1D (3,) array containing data with 'float' type.
             [forward, backward, sideways] kinetic friction coefficients.
         """
-        RodMeshSurfaceContactGridMethod.__init__(self, k, nu, grid_dimension,exit_boundary_condition)
+        RodMeshSurfaceContactGridMethod.__init__(
+            self, k, nu, grid_dimension, exit_boundary_condition
+        )
         self.slip_velocity_tol = slip_velocity_tol
         self.gamma = gamma
         (
@@ -230,7 +235,6 @@ class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(RodMeshSurfaceConta
             self.kinetic_mu_backward,
             self.kinetic_mu_sideways,
         ) = kinetic_mu_array
-
 
     def apply_contact(
         self, system_one: RodType, system_two: AllowedContactType
@@ -289,7 +293,6 @@ class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(RodMeshSurfaceConta
             system_one.internal_torques,
             system_one.external_torques,
         )
-
 
 
 @njit(cache=True)
@@ -424,6 +427,7 @@ def apply_contact_numba(
         normals_on_elements,
     )
 
+
 @njit(cache=True)
 def anisotropic_friction(
     faces,
@@ -456,24 +460,28 @@ def anisotropic_friction(
     external_torques,
 ):
 
-
-    plane_response_force_mag, no_penetration_idx,no_intersection_idx, normals_on_elements = apply_contact_numba(
-    faces,
-    face_normals,
-    face_centers,
-    element_position,
-    director_collection,
-    side_vectors,
-    position_idx_array,
-    face_idx_array,
-    surface_tol,
-    k,
-    nu,
-    radius,
-    mass,
-    velocity_collection,
-    external_forces,
-)
+    (
+        plane_response_force_mag,
+        no_penetration_idx,
+        no_intersection_idx,
+        normals_on_elements,
+    ) = apply_contact_numba(
+        faces,
+        face_normals,
+        face_centers,
+        element_position,
+        director_collection,
+        side_vectors,
+        position_idx_array,
+        face_idx_array,
+        surface_tol,
+        k,
+        nu,
+        radius,
+        mass,
+        velocity_collection,
+        external_forces,
+    )
     # First compute component of rod tangent in plane. Because friction forces acts in plane not out of plane. Thus
     # axial direction has to be in plane, it cannot be out of plane. We are projecting rod element tangent vector in
     # to the plane. So friction forces can only be in plane forces and not out of plane.
@@ -482,27 +490,31 @@ def anisotropic_friction(
         mass=mass, node_velocity_collection=velocity_collection
     )
 
-    if len(position_idx_array)>0:
-        tangents_contacts = tangents[:,position_idx_array]
-        element_velocity_contacts = element_velocity[:,position_idx_array]
+    if len(position_idx_array) > 0:
+        tangents_contacts = tangents[:, position_idx_array]
+        element_velocity_contacts = element_velocity[:, position_idx_array]
         radius_contacts = radius[position_idx_array]
-        omega_collection_contacts = omega_collection[:,position_idx_array]
-        director_collection_contacts = director_collection[:,:,position_idx_array]
-        kinetic_mu_sideways_array = kinetic_mu_sideways*np.ones_like(position_idx_array)
+        omega_collection_contacts = omega_collection[:, position_idx_array]
+        director_collection_contacts = director_collection[:, :, position_idx_array]
+        kinetic_mu_sideways_array = kinetic_mu_sideways * np.ones_like(
+            position_idx_array
+        )
     else:
         tangents_contacts = tangents
         element_velocity_contacts = element_velocity
         radius_contacts = radius
         omega_collection_contacts = omega_collection
         director_collection_contacts = director_collection
-        kinetic_mu_sideways_array = kinetic_mu_sideways*np.ones_like(radius)
+        kinetic_mu_sideways_array = kinetic_mu_sideways * np.ones_like(radius)
 
-
-    tangent_along_normal_direction = _batch_dot(normals_on_elements,tangents_contacts)
-    tangent_perpendicular_to_normal_direction = tangents_contacts -  _batch_product_k_ik_to_ik(tangent_along_normal_direction,normals_on_elements)
+    tangent_along_normal_direction = _batch_dot(normals_on_elements, tangents_contacts)
+    tangent_perpendicular_to_normal_direction = (
+        tangents_contacts
+        - _batch_product_k_ik_to_ik(tangent_along_normal_direction, normals_on_elements)
+    )
 
     tangent_perpendicular_to_normal_direction_mag = _batch_norm(
-    tangent_perpendicular_to_normal_direction
+        tangent_perpendicular_to_normal_direction
     )
 
     # Normalize tangent_perpendicular_to_normal_direction. This is axial direction for plane. Here we are adding
@@ -512,9 +524,10 @@ def anisotropic_friction(
         tangent_perpendicular_to_normal_direction,
     )
 
-
     # first apply axial kinetic friction
-    velocity_mag_along_axial_direction = _batch_dot(element_velocity_contacts, axial_direction)
+    velocity_mag_along_axial_direction = _batch_dot(
+        element_velocity_contacts, axial_direction
+    )
     velocity_along_axial_direction = _batch_product_k_ik_to_ik(
         velocity_mag_along_axial_direction, axial_direction
     )
@@ -534,8 +547,10 @@ def anisotropic_friction(
 
     # Now rolling kinetic friction
     rolling_direction = _batch_cross(axial_direction, normals_on_elements)
-    torque_arm = -_batch_product_k_ik_to_ik(radius_contacts,normals_on_elements)
-    velocity_along_rolling_direction = _batch_dot(element_velocity_contacts, rolling_direction)
+    torque_arm = -_batch_product_k_ik_to_ik(radius_contacts, normals_on_elements)
+    velocity_along_rolling_direction = _batch_dot(
+        element_velocity_contacts, rolling_direction
+    )
     velocity_sign_along_rolling_direction = np.sign(velocity_along_rolling_direction)
 
     directors_transpose_contacts = _batch_matrix_transpose(director_collection_contacts)
@@ -544,7 +559,10 @@ def anisotropic_friction(
     # w_rot = Q.T @ omega @ Q @ r
     rotation_velocity = _batch_matvec(
         directors_transpose_contacts,
-        _batch_cross(omega_collection_contacts, _batch_matvec(director_collection_contacts, torque_arm)),
+        _batch_cross(
+            omega_collection_contacts,
+            _batch_matvec(director_collection_contacts, torque_arm),
+        ),
     )
     rotation_velocity_along_rolling_direction = _batch_dot(
         rotation_velocity, rolling_direction
@@ -575,10 +593,10 @@ def anisotropic_friction(
     # If rod element does not have any contact with plane, plane cannot apply friction
     # force on the element. Thus lets set kinetic friction force to 0.0 for the no contact points.
     kinetic_friction_force_along_axial_direction_contacts[..., no_penetration_idx] = 0.0
-    kinetic_friction_force_along_axial_direction_contacts[..., no_intersection_idx] = 0.0
+    kinetic_friction_force_along_axial_direction_contacts[
+        ..., no_intersection_idx
+    ] = 0.0
 
-    
-    
     # Apply kinetic friction in rolling direction.
     kinetic_friction_force_along_rolling_direction_contacts = -(
         (1.0 - slip_function_along_rolling_direction)
@@ -589,13 +607,20 @@ def anisotropic_friction(
     )
     # If rod element does not have any contact with plane, plane cannot apply friction
     # force on the element. Thus lets set kinetic friction force to 0.0 for the no contact points.
-    kinetic_friction_force_along_rolling_direction_contacts[..., no_penetration_idx] = 0.0
-    kinetic_friction_force_along_rolling_direction_contacts[..., no_intersection_idx] = 0.0
-
+    kinetic_friction_force_along_rolling_direction_contacts[
+        ..., no_penetration_idx
+    ] = 0.0
+    kinetic_friction_force_along_rolling_direction_contacts[
+        ..., no_intersection_idx
+    ] = 0.0
 
     # torque = Q @ r @ Fr
-    kinetic_rolling_torque_contacts = _batch_matvec(director_collection_contacts,_batch_cross(torque_arm, kinetic_friction_force_along_rolling_direction_contacts),)
-    
+    kinetic_rolling_torque_contacts = _batch_matvec(
+        director_collection_contacts,
+        _batch_cross(
+            torque_arm, kinetic_friction_force_along_rolling_direction_contacts
+        ),
+    )
 
     # now axial static friction
 
@@ -609,15 +634,16 @@ def anisotropic_friction(
     )
     # friction = min(mu N, gamma v)
     static_friction_force_along_axial_direction_contacts = -(
-        np.minimum(np.fabs(gamma*velocity_along_axial_direction), max_friction_force)
+        np.minimum(np.fabs(gamma * velocity_along_axial_direction), max_friction_force)
         * velocity_sign_along_axial_direction
         * axial_direction
     )
     # If rod element does not have any contact with plane, plane cannot apply friction
     # force on the element. Thus lets set static friction force to 0.0 for the no contact points.
     static_friction_force_along_axial_direction_contacts[..., no_penetration_idx] = 0.0
-    kinetic_friction_force_along_rolling_direction_contacts[..., no_intersection_idx] = 0.0
-    
+    kinetic_friction_force_along_rolling_direction_contacts[
+        ..., no_intersection_idx
+    ] = 0.0
 
     # now rolling static friction
     # there is some normal, tangent and rolling directions inconsitency from Elastica
@@ -643,21 +669,27 @@ def anisotropic_friction(
     # noslip_force_sign = np.sign(noslip_force)
 
     static_friction_force_along_rolling_direction_contacts = (
-        np.minimum(np.fabs(gamma*velocity_along_rolling_direction), max_friction_force)
+        np.minimum(
+            np.fabs(gamma * velocity_along_rolling_direction), max_friction_force
+        )
         * velocity_sign_along_rolling_direction
         * rolling_direction
     )
     # If rod element does not have any contact with plane, plane cannot apply friction
     # force on the element. Thus lets set plane static friction force to 0.0 for the no contact points.
-    static_friction_force_along_rolling_direction_contacts[..., no_penetration_idx] = 0.0
-    
+    static_friction_force_along_rolling_direction_contacts[
+        ..., no_penetration_idx
+    ] = 0.0
+
     static_rolling_torque_contacts = _batch_matvec(
         director_collection_contacts,
-        _batch_cross(torque_arm, static_friction_force_along_rolling_direction_contacts),
+        _batch_cross(
+            torque_arm, static_friction_force_along_rolling_direction_contacts
+        ),
     )
 
-    #add up contribution from all contacts
-    
+    # add up contribution from all contacts
+
     kinetic_friction_force_along_axial_direction = np.zeros_like(element_velocity)
     kinetic_friction_force_along_rolling_direction = np.zeros_like(element_velocity)
     kinetic_rolling_torque = np.zeros_like(element_velocity)
@@ -666,15 +698,26 @@ def anisotropic_friction(
     static_rolling_torque = np.zeros_like(element_velocity)
 
     for i in range(len(position_idx_array)):
-        kinetic_friction_force_along_axial_direction[:,position_idx_array[i]] += kinetic_friction_force_along_axial_direction_contacts[:,i]
-        kinetic_friction_force_along_rolling_direction[:,position_idx_array[i]] += kinetic_friction_force_along_rolling_direction_contacts[:,i]
-        kinetic_rolling_torque[:,position_idx_array[i]] += kinetic_rolling_torque_contacts[:,i]
-        static_friction_force_along_axial_direction[:,position_idx_array[i]] += static_friction_force_along_axial_direction_contacts[:,i]
-        static_friction_force_along_rolling_direction[:,position_idx_array[i]] += static_friction_force_along_rolling_direction_contacts[:,i]
-        static_rolling_torque[:,position_idx_array[i]] += static_rolling_torque_contacts[:,i]
+        kinetic_friction_force_along_axial_direction[
+            :, position_idx_array[i]
+        ] += kinetic_friction_force_along_axial_direction_contacts[:, i]
+        kinetic_friction_force_along_rolling_direction[
+            :, position_idx_array[i]
+        ] += kinetic_friction_force_along_rolling_direction_contacts[:, i]
+        kinetic_rolling_torque[
+            :, position_idx_array[i]
+        ] += kinetic_rolling_torque_contacts[:, i]
+        static_friction_force_along_axial_direction[
+            :, position_idx_array[i]
+        ] += static_friction_force_along_axial_direction_contacts[:, i]
+        static_friction_force_along_rolling_direction[
+            :, position_idx_array[i]
+        ] += static_friction_force_along_rolling_direction_contacts[:, i]
+        static_rolling_torque[
+            :, position_idx_array[i]
+        ] += static_rolling_torque_contacts[:, i]
 
-
-    #apply all forces and torques
+    # apply all forces and torques
     _elements_to_nodes_inplace(
         kinetic_friction_force_along_axial_direction, external_forces
     )
@@ -690,4 +733,4 @@ def anisotropic_friction(
     )
     external_torques += static_rolling_torque
 
-    return no_penetration_idx,no_intersection_idx
+    return no_penetration_idx, no_intersection_idx
