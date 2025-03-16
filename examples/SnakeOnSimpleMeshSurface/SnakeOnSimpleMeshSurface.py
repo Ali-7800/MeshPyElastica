@@ -8,7 +8,10 @@ from mesh_pyelastica import (
     RodMeshSurfaceContactGridMethodWithAnisotropicFriction,
     mesh_surface_integrate,
 )
-from svt import plot_video_with_surface
+from svt import (
+    plot_video_with_surface,
+    PovraySceneDataFile
+)
 
 
 class SimpleSurfaceCase(
@@ -123,7 +126,6 @@ grid_size = compute_grid_size(snake_rod)
 mesh_surface = MeshSurface(mesh, grid_dimension=2, grid_size=grid_size)
 simple_surface_sim.append(mesh_surface)
 
-
 slip_velocity_tol = 1e-8
 froude = 0.1
 mu = base_length / (period * period * np.abs(gravitational_acc) * froude)
@@ -133,7 +135,7 @@ static_mu_array = 0.0 * np.array([mu, mu, mu])
 
 simple_surface_sim.detect_contact_between(snake_rod, mesh_surface).using(
     RodMeshSurfaceContactGridMethodWithAnisotropicFriction,
-    k=5e0,
+    k=5e2,
     nu=1e-1,
     gamma=0.1,
     grid_dimension=2,
@@ -210,29 +212,12 @@ plot_video_with_surface(
 
 
 if save_data:
-    import pickle
-
-    # Save data as npz file
-    data = {}
-    data["time"] = np.array(post_processing_dict_list[0]["time"])
-
-    # add snake data
-    snake_data = {}
-    snake_data["position"] = post_processing_dict_list[0]["position"]
-    snake_data["radius"] = post_processing_dict_list[0]["radius"]
-    data["snake_data"] = snake_data
-
+    datafile = PovraySceneDataFile("snake",times=np.array(post_processing_dict_list[0]["time"]))
+    #add snake data
+    datafile.add_rod_group("Snake",post_processing_dict_list)
+    
     # add mesh surface data
-    mesh_surface_data = {}
-    mesh_surface_data["vertices"] = np.array(mesh.vertices)
-    mesh_surface_data["texture_vertices"] = np.array(mesh.texture_vertices)
-    mesh_surface_data["vertex_normals"] = np.array(mesh.vertex_normals)
-    mesh_surface_data["face_indices"] = np.array(mesh.face_indices)
-    data["mesh_surface_data"] = mesh_surface_data
+    datafile.add_static_mesh("Simple Mesh Surface",mesh)
 
-    filename = "data/snake.dat"
-    if os.path.exists(filename):
-        os.remove(filename)
-    file = open(filename, "wb")
-    pickle.dump(data, file)
-    file.close()
+    #save data
+    datafile.save_to("data")
