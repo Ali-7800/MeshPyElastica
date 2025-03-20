@@ -1,6 +1,5 @@
 from svt import (
     PovrayScene,
-    constant_appearence_function,
 )
 import numpy as np
 import pickle as pk
@@ -9,14 +8,10 @@ import pickle as pk
 data_path = "data/snake.dat"  # Path to the simulation data
 with open(data_path, "rb") as fptr:
     data = pk.load(fptr)
-times = np.array(data["time"])  # shape: (timelength)
 
 # create new scene
 scene = PovrayScene(
     FPS=20,
-    times=times,
-    background_color=[1.0, 1.0, 1.0],
-    multiprocessing_flag=False,
 )
 
 # Add side viewpoint
@@ -47,23 +42,16 @@ scene.add_light(
 
 
 # add objects
-scene.add_rod(
-    rod_data=data["snake_data"],
-    appearence_function=constant_appearence_function(0.45, 0.39, 1, 0),
-)
-
-scene.add_mesh(
-    mesh_data=data["mesh_surface_data"],
-    static=True,
-    color=[1, 1, 1, 0],
-)
+scene.add_simulation_data(data=data)
 
 # render scene
-# scene.render_frames(
-#     output_images_directory = "data",
-#     frames = [0,scene.total_frame-1]
-# )
-scene.render_video(
-    output_images_directory="data",
-    rendering_name="snake_on_simple_mesh_surface",
-)
+if __name__ == "__main__":
+    # scene.render_frames(
+    #     output_images_directory = "data",
+    #     frames = [0,scene.total_frame-1]
+    # )
+    scene.render_video(
+        output_images_directory="data",
+        rendering_name="snake_on_simple_mesh_surface",
+        multiprocessing_flag=True,
+    )
