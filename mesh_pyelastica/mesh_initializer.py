@@ -85,7 +85,7 @@ class Mesh:
         This needs to be performed at the first initialization as well as
         after every method that might change the mesh attributes.
         """
-        self.center = self.mesh.center
+        self.center = np.array(self.mesh.center)
         self.faces, self.n_faces = self.face_calculation(
             self.mesh.faces, self.mesh.points, self.mesh.n_faces
         )
@@ -298,15 +298,14 @@ class Mesh:
         pyvista_plotter.add_mesh(self.mesh)
         pyvista_plotter.show()
 
-    def translate(self, target_center: np.ndarray) -> None:
+    def translate(self, vector: np.ndarray) -> None:
         """
         Parameters: {numpy.ndarray-(3 spatial coordinates)}
         ex : mesh.translate(np.array([1,1,1]))
 
-        This method moves the mesh by center to the
-        the target point given by the user.
+        This method moves the mesh by a vector given by the user.
         """
-        self.mesh = self.mesh.translate(target_center)
+        self.mesh = self.mesh.translate(vector)
         self.update()
 
     def rescale(self, factor: np.ndarray) -> None:

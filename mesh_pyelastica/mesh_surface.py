@@ -48,6 +48,7 @@ class MeshSurface(SurfaceBase):
         self.side_vectors[:, 1, :] = self.faces[:, 2, :] - self.faces[:, 0, :]  # AC
         self.side_vectors[:, 2, :] = self.faces[:, 2, :] - self.faces[:, 1, :]  # BC
 
+        print("Creating a grid for the mesh surface, this may take a while")
         if self.grid_dimension == 2:
             face_x_left = np.min(self.faces[0, :, :], axis=0)
             face_x_right = np.max(self.faces[0, :, :], axis=0)

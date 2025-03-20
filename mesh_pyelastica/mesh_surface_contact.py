@@ -49,6 +49,7 @@ class RodMeshSurfaceContactGridMethod(NoContact):
         nu: float,
         grid_dimension: int,
         exit_boundary_condition: bool,
+        surface_tol = 1e-4,
     ):
         super(RodMeshSurfaceContactGridMethod, self).__init__()
         """
@@ -66,7 +67,7 @@ class RodMeshSurfaceContactGridMethod(NoContact):
         self.k = k
         self.nu = nu
         self.grid_dimension = grid_dimension
-        self.surface_tol = 1e-4
+        self.surface_tol = surface_tol
         if grid_dimension == 2:
             self.find_faces_from_grid = partial(
                 _find_faces_from_2D_grid,
