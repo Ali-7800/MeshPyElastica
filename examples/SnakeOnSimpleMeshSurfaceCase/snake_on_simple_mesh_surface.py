@@ -15,7 +15,7 @@ from svt import (
 
 
 class SimpleSurfaceCase(
-    BaseSystemCollection, Constraints, Contact, Forcing, CallBacks, Damping
+    BaseSystemCollection, Contact, Forcing, CallBacks, Damping
 ):
     pass
 

@@ -1,5 +1,5 @@
 from mesh_pyelastica.mesh_connection import (
-    MeshRigidBodyRodFreeJoint,
+    RodMeshRigidBodyFreeJoint,
 )
 from mesh_pyelastica.mesh_surface import (
     MeshSurface,

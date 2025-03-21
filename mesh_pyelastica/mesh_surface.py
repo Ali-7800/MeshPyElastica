@@ -13,7 +13,7 @@ class MeshSurface(SurfaceBase):
     Mesh surface initializer.
         Attributes
         ----------
-        mesh: mesh class object
+        mesh: mesh class object of a surface 3D model
         grid_dimension: int
         grid_size: float
     """

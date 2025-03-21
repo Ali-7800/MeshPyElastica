@@ -7,9 +7,9 @@ from elastica import FreeJoint
 import numpy as np
 
 
-class MeshRigidBodyRodFreeJoint(FreeJoint):
+class RodMeshRigidBodyFreeJoint(FreeJoint):
     """
-    This class creates a free joint between a mesh rigid body and rod at a point offset from
+    This class creates a free joint between a rod and a mesh rigid body at a point offset from
     the center of mass of the rigid body. This joints constrains the relative movement between
     one rod node and a point fixed with respect to the rigid body's frame of reference by applying
     restoring forces.
