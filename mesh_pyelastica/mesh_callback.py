@@ -23,11 +23,13 @@ class MeshRigidBodyCallBack(CallBackBaseClass):
             self.callback_params["time"].append(time)
             self.callback_params["step"].append(current_step)
             self.callback_params["position"].append(system.position_collection.copy())
-            self.callback_params["radius"].append(system.radius)
             self.callback_params["com"].append(system.compute_position_center_of_mass())
             self.callback_params["faces"].append(system.faces.copy())
+            self.callback_params["vertices"].append(system.vertices.copy().T)
             self.callback_params["face_centers"].append(system.face_centers.copy())
             self.callback_params["face_normal"].append(system.face_normals.copy())
             self.callback_params["directors"].append(system.director_collection.copy())
-            system.update_faces()
+            if system.has_vertex_normals:
+                self.callback_params["vertex_normals"].append(system.vertex_normals.copy().T)
+            system.update_attributes()
             return

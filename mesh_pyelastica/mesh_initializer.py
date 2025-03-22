@@ -103,8 +103,12 @@ class Mesh:
                 self.n_faces,
                 self.mesh.n_faces,
             )
-        self.vertices = self.mesh.points
-        self.vertex_normals = self.mesh.active_normals
+        self.n_vertices = self.mesh.points.shape[0]
+        self.vertices = self.mesh.points.T
+        try:
+            self.vertex_normals = self.mesh.active_normals.T
+        except:
+            self.vertex_normals = self.mesh.active_normals
         self.texture_vertices = self.mesh.active_t_coords
         self.face_indices = self.face_indices_calculation(
             self.mesh.faces, self.n_faces, self.mesh.n_faces
@@ -189,7 +193,7 @@ class Mesh:
     def face_indices_calculation(
         self, pvfaces: np.ndarray, n_faces: int, n_pv_faces: int
     ):
-        face_indices = np.zeros((n_faces, 3))
+        face_indices = np.zeros((n_faces, 3),dtype=int)
         vertex_no = 0
         face_count = 0
         for i in range(n_pv_faces):

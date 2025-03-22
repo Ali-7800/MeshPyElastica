@@ -50,11 +50,18 @@ class RodMeshRigidBodyFreeJoint(FreeJoint):
 
 
         """
-        self.k = np.float64(k)
-        self.nu = np.float64(nu)
+        self.k = np.array(k)
+        self.nu = np.array(nu)
         self.distance_to_point_from_center = distance_to_point_from_center
         self.direction_to_point_from_center = direction_to_point_from_center
-        self.block_size = len(direction_to_point_from_center)
+        try:
+            self.block_size = len(self.k)
+        except:
+            self.block_size = 1
+            self.distance_to_point_from_center = [self.distance_to_point_from_center]
+            self.direction_to_point_from_center = [self.direction_to_point_from_center]
+            self.k = [self.k]
+            self.nu = [self.nu]
 
     def apply_forces(
         self, system_one: SystemType, index_one, system_two: SystemType, index_two
@@ -75,52 +82,58 @@ class RodMeshRigidBodyFreeJoint(FreeJoint):
         -------
 
         """
+        try:
+            iter(index_two)
+        except TypeError:
+            index_one = [index_one]
+            index_two = [index_two]
+            
 
-        for k, index_2 in enumerate(index_two):
+        for c, index_2 in enumerate(index_two):
             current_point_position = np.zeros((3,))
             current_point_velocity = np.zeros((3,))
             system_two_omega_collection_skew = _skew_symmetrize(
                 system_two.omega_collection
             )
-            for i in range(3):
-                current_point_position[i] += system_two.position_collection[
-                    i, index_2
+            for a in range(3):
+                current_point_position[a] += system_two.position_collection[
+                    a, index_2
                 ]  # com
-                current_point_velocity[i] += system_two.velocity_collection[
-                    i, index_2
+                current_point_velocity[a] += system_two.velocity_collection[
+                    a, index_2
                 ]  # com
-                for j in range(3):
-                    current_point_position[i] += (
-                        self.distance_to_point_from_center[k]
-                        * system_two.director_collection[i, j, index_2]
-                        * ((self.direction_to_point_from_center[k])[j])
+                for b in range(3):
+                    current_point_position[a] += (
+                        self.distance_to_point_from_center[c]
+                        * system_two.director_collection[a, b, index_2]
+                        * ((self.direction_to_point_from_center[c])[b])
                     )  # rp = rcom + dQN (N is direction to p from com)
-                    current_point_velocity[i] += (
-                        self.distance_to_point_from_center[k]
-                        * system_two_omega_collection_skew[i, j, index_2]
-                        * ((self.direction_to_point_from_center[k])[j])
+                    current_point_velocity[a] += (
+                        self.distance_to_point_from_center[c]
+                        * system_two_omega_collection_skew[a, b, index_2]
+                        * ((self.direction_to_point_from_center[c])[b])
                     )  # vp = vcom + d(wxN)
 
             end_distance_vector = (
                 current_point_position
-                - system_one.position_collection[..., index_one[k]]
+                - system_one.position_collection[..., index_one[c]]
             )
-            elastic_force = self.k[k] * end_distance_vector
+            elastic_force = self.k[c] * end_distance_vector
 
             relative_velocity = (
                 current_point_velocity
-                - system_one.velocity_collection[..., index_one[k]]
+                - system_one.velocity_collection[..., index_one[c]]
             )
-            damping_force = self.nu[k] * relative_velocity
+            damping_force = self.nu[c] * relative_velocity
 
             total_force = elastic_force + damping_force
-            system_one.external_forces[..., index_one[k]] += total_force
+            system_one.external_forces[..., index_one[c]] += total_force
             system_two.external_forces[..., index_2] -= total_force
             system_two.external_torques[
                 ..., index_2
-            ] += self.distance_to_point_from_center[k] * np.cross(
+            ] += self.distance_to_point_from_center[c] * np.cross(
                 system_two.director_collection[..., index_2]
-                @ self.direction_to_point_from_center[k],
+                @ self.direction_to_point_from_center[c],
                 total_force,
             )  # rxF
 

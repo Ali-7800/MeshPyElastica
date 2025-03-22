@@ -34,19 +34,30 @@ class MeshRigidBody(RigidBodyBase):
         self.density = density
         self.volume = volume
         self.mass = np.array([self.volume * self.density])
+        self.radius = 1 #for PyElastica code to work
+        self.length = 1 #for PyElastica code to work
         normal = np.array([1.0, 0.0, 0.0]).reshape(3, 1)
         tangents = np.array([0.0, 0.0, 1.0]).reshape(3, 1)
         binormal = _batch_cross(tangents, normal)
         self.faces = mesh.faces.copy()
-        self.n_faces = mesh.faces.shape[-1]
+        self.n_faces = mesh.n_faces
+        self.n_vertices = mesh.n_vertices
         self.face_centers = np.array(mesh.face_centers.copy())
         self.face_normals = np.array(mesh.face_normals.copy())
+        self.vertices = np.array(mesh.vertices.copy())
         self.distance_to_face_centers = _batch_norm(
             self.face_centers - center_of_mass.reshape(3, 1)
         )
         self.direction_to_face_centers = (
             self.face_centers - center_of_mass.reshape(3, 1)
         ) / self.distance_to_face_centers
+
+        self.distance_to_vertices = _batch_norm(
+            self.vertices - center_of_mass.reshape(3, 1)
+        )
+        self.direction_to_vertices = (
+            self.vertices - center_of_mass.reshape(3, 1)
+        ) / self.distance_to_vertices
         self.distance_to_faces = np.zeros((MaxDimension.value(), self.n_faces))
         self.direction_to_faces = np.zeros(
             (MaxDimension.value(), MaxDimension.value(), self.n_faces)
@@ -84,27 +95,26 @@ class MeshRigidBody(RigidBodyBase):
         self.director_collection[1, ...] = binormal
         self.director_collection[2, ...] = tangents
 
-        test_faces = np.zeros((3, 3, self.n_faces))  # dim,vertices,faces
-        for k in range(self.n_faces):
-            for m in range(3):
-                for i in range(3):
-                    test_faces[i, m, k] += center_of_mass[i]
-                    for j in range(3):
-                        test_faces[i, m, k] += (
-                            self.distance_to_faces[m, k]
-                            * self.director_collection[i, j, 0]
-                            * self.direction_to_faces[j, m, k]
-                        )
-
         self.face_normals_lagrangian = np.zeros((MaxDimension.value(), self.n_faces))
-
-        # self.face_normals_lagrangian = self.director_collection[...,0].T@self.face_normals
         for i in range(3):
             for j in range(3):
                 for k in range(self.n_faces):
                     self.face_normals_lagrangian[i, k] += (
                         self.director_collection[j, i, 0] * self.face_normals[j, k]
                     )
+         
+        if mesh.vertex_normals is not None:
+            self.has_vertex_normals = True
+            self.vertex_normals = np.array(mesh.vertex_normals.copy())
+            self.vertex_normals_lagrangian = np.zeros((MaxDimension.value(), self.n_vertices))
+            for i in range(3):
+                for j in range(3):
+                    for k in range(self.n_vertices):
+                        self.vertex_normals_lagrangian[i, k] += (
+                            self.director_collection[j, i, 0] * self.vertex_normals[j, k]
+                        )
+        else:
+            self.has_vertex_normals = False
 
         self.external_forces = np.zeros((MaxDimension.value())).reshape(
             MaxDimension.value(), 1
@@ -113,7 +123,8 @@ class MeshRigidBody(RigidBodyBase):
             MaxDimension.value(), 1
         )
 
-    def update_faces(self):
+    def update_attributes(self):
+        #update faces
         _update_faces(
             self.director_collection,
             self.faces,
@@ -122,7 +133,7 @@ class MeshRigidBody(RigidBodyBase):
             self.direction_to_faces,
             self.n_faces,
         )
-        _update_face_centers(
+        _update_positions(
             self.director_collection,
             self.face_centers,
             self.position_collection,
@@ -130,34 +141,49 @@ class MeshRigidBody(RigidBodyBase):
             self.direction_to_face_centers,
             self.n_faces,
         )
-        _update_face_normals(
+        _update_normals(
             self.director_collection,
             self.face_normals,
             self.face_normals_lagrangian,
             self.n_faces,
         )
+        #update vertices
+        _update_positions(
+            self.director_collection,
+            self.vertices,
+            self.position_collection,
+            self.distance_to_vertices,
+            self.direction_to_vertices,
+            self.n_vertices,
+        )
+        if self.has_vertex_normals:
+            _update_normals(
+                self.director_collection,
+                self.vertex_normals,
+                self.vertex_normals_lagrangian,
+                self.n_vertices,
+            )
 
 
 @numba.njit(cache=True)
-def _update_face_centers(
+def _update_positions(
     director_collection,
-    face_centers,
+    positions,
     center_of_mass,
-    distance_to_face_centers,
-    direction_to_face_centers,
-    n_faces,
+    distance_to_positions,
+    direction_to_positions,
+    n_positions,
 ):
-    face_centers[:] = np.zeros((3, n_faces))
-    for k in range(n_faces):
+    positions[:] = np.zeros((3, n_positions))
+    for k in range(n_positions):
         for i in range(3):
-            face_centers[i, k] += center_of_mass[i, 0]
+            positions[i, k] += center_of_mass[i, 0]
             for j in range(3):
-                face_centers[i, k] += (
-                    distance_to_face_centers[i]
+                positions[i, k] += (
+                    distance_to_positions[i]
                     * director_collection[i, j, 0]
-                    * direction_to_face_centers[j, k]
+                    * direction_to_positions[j, k]
                 )
-
 
 @numba.njit(cache=True)
 def _update_faces(
@@ -182,17 +208,16 @@ def _update_faces(
 
 
 @numba.njit(cache=True)
-def _update_face_normals(
+def _update_normals(
     director_collection,
-    face_normals,
-    face_normals_lagrangian,
-    n_faces,
+    normals,
+    normals_lagrangian,
+    n_normals,
 ):
-
-    face_normals[:] = np.zeros((3, n_faces))
+    normals[:] = np.zeros((3, n_normals))
     for i in range(3):
         for j in range(3):
-            for k in range(n_faces):
-                face_normals[i, k] += (
-                    director_collection[i, j, 0] * face_normals_lagrangian[j, k]
+            for k in range(n_normals):
+                normals[i, k] += (
+                    director_collection[i, j, 0] * normals_lagrangian[j, k]
                 )
