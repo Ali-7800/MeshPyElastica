@@ -29,3 +29,7 @@ make poetry-download
 make install
 make pre-commit-install
 ```
+
+If you are planning to contribute to the examples,
+extra dependencies can be installed using `make install_examples_dependencies`.
+
