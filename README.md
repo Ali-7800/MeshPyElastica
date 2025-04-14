@@ -33,3 +33,7 @@ make pre-commit-install
 If you are planning to contribute to the examples,
 extra dependencies can be installed using `make install_examples_dependencies`.
 
+For plotting videos, ffmpeg has to be installed:
+```bash
+$ conda install -c conda-forge ffmpeg
+```
