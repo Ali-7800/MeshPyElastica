@@ -170,12 +170,12 @@ def _batch_sphere_triangle_intersection_check(
     center_to_center_vector = sphere_centers - triangle_centers
     distance_from_triangle_plane = _batch_dot(triangle_normals, center_to_center_vector)
     projected_sphere_center = (
-        center_to_center_vector - distance_from_triangle_plane * triangle_normals
+        sphere_centers - distance_from_triangle_plane * triangle_normals
     )
     triangle_intersection_radius = np.sqrt(
         np.maximum(sphere_radii**2 - distance_from_triangle_plane**2, 0)
     )  # using pythagoras, figure out the intersection radius
-    closest_point_on_triangle_to_projected_point = projected_sphere_center
+    closest_point_on_triangle_to_projected_point = projected_sphere_center.copy()
 
     projected_sphere_center_to_vertex_A = projected_sphere_center - triangle_vertices_A
     projected_sphere_center_to_vertex_B = projected_sphere_center - triangle_vertices_B
