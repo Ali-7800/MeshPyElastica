@@ -2,7 +2,6 @@ from svt import (
     PovrayScene,
     DefaultAppearence,
 )
-import numpy as np
 import pickle as pk
 
 
@@ -13,16 +12,13 @@ with open(data_path, "rb") as fptr:
 # create new scene
 class RodInPipeAppearence(DefaultAppearence):
     def __init__(self) -> None:
-        self.background_color = [0,0,0]
+        self.background_color = [0, 0, 0]
 
-    def static_mesh(self,name,frame):
-        return 1,1,1,0.5
+    def static_mesh(self, name, frame):
+        return 1, 1, 1, 0.5
 
 
-scene = PovrayScene(
-    FPS=20,
-    appearence=RodInPipeAppearence()
-)
+scene = PovrayScene(FPS=20, appearence=RodInPipeAppearence())
 
 # Add side viewpoint
 side_location = [-100e-3, 0, 0]
@@ -42,15 +38,11 @@ scene.add_light(
 )
 
 
-#add simulation objects
+# add simulation objects
 scene.add_simulation_data(data=data)
 
 # render scene
 if __name__ == "__main__":
-    # scene.render_frames(
-    #     output_images_directory = "data",
-    #     frames = [0]
-    # )
     scene.render_video(
         output_images_directory="data",
         rendering_name="rod_in_pipe",

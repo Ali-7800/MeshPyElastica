@@ -7,24 +7,18 @@ from mesh_pyelastica import (
     MeshRigidBodyCallBack,
     RodMeshRigidBodyFreeJoint,
     MeshRigidBody,
-    
 )
-from svt import (
-    PovraySceneDataFile,
-    PovrayScene,
-    DefaultAppearence
-)
+from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
 
 
-class TranslationCase(
-    BaseSystemCollection, Connections, Forcing, CallBacks, Damping
-):
+class TranslationCase(BaseSystemCollection, Connections, Forcing, CallBacks, Damping):
     pass
+
 
 if __name__ == "__main__":
     translation_sim = TranslationCase()
-    #import cube mesh
-    mesh = MeshFromFile(filepath=r"cube.stl",invert_normals=True)
+    # import cube mesh
+    mesh = MeshFromFile(filepath=r"cube.stl", invert_normals=True)
 
     final_time = 10
     base_length = 2
@@ -32,13 +26,12 @@ if __name__ == "__main__":
     n_elem = 100
     E = 1e7
     poisson_ratio = 0.5
-    shear_modulus = E / 2*(poisson_ratio + 1.0)
+    shear_modulus = E / 2 * (poisson_ratio + 1.0)
 
     povray_viz = True
     current_path = os.getcwd()
     save_folder = os.path.join(current_path, "data")
     os.makedirs(save_folder, exist_ok=True)
-
 
     dt = 1e-5
     total_steps = int(final_time / dt)
@@ -47,7 +40,7 @@ if __name__ == "__main__":
     step_skip = int(1.0 / (rendering_fps * time_step))
 
     # Rest of the rod parameters and construct rod
-    base_radius = base_length*0.01
+    base_radius = base_length * 0.01
     base_area = np.pi * base_radius**2
     I = np.pi / 4 * base_radius**4
     volume = base_area * base_length
@@ -56,7 +49,7 @@ if __name__ == "__main__":
     direction = np.array([0.0, 1.0, 0.0])
     normal = np.array([1.0, 0.0, 0.0])
     binormal = np.cross(direction, normal)
-    start = np.array([0.0, 1.0 , 0.0])
+    start = np.array([0.0, 1.0, 0.0])
 
     volume = base_area * base_length
 
@@ -81,33 +74,33 @@ if __name__ == "__main__":
         time_step=dt,
     )
 
-    #create mesh rigid body
+    # create mesh rigid body
     mesh_rigid_body = MeshRigidBody(
         mesh,
         center_of_mass=mesh.center,
         mass_second_moment_of_inertia=np.eye(3),
-        density = 1,
-        volume = 1)
+        density=1,
+        volume=1,
+    )
     translation_sim.append(mesh_rigid_body)
 
-    #connect mesh rigid body and rod
+    # connect mesh rigid body and rod
     translation_sim.connect(
-        rod,
-        mesh_rigid_body,
-        first_connect_idx=0,
-        second_connect_idx=0).using(
+        rod, mesh_rigid_body, first_connect_idx=0, second_connect_idx=0
+    ).using(
         RodMeshRigidBodyFreeJoint,
         k=1e2,
-        nu = 0,
-        distance_to_point_from_center = 1,
-        direction_to_point_from_center = direction,
+        nu=0,
+        distance_to_point_from_center=1,
+        direction_to_point_from_center=direction,
     )
 
-    #pull rod upwards
+    # pull rod upwards
     translation_sim.add_forcing_to(rod).using(
         UniformForces,
-        force = 1e2,
-        direction = direction,)
+        force=1e2,
+        direction=direction,
+    )
 
     # Add callback functions for plotting position of the rod later on
     class RodCallBack(CallBackBaseClass):
@@ -122,12 +115,15 @@ if __name__ == "__main__":
             if current_step % self.every == 0:
                 self.callback_params["time"].append(time)
                 self.callback_params["step"].append(current_step)
-                self.callback_params["position"].append(system.position_collection.copy())
+                self.callback_params["position"].append(
+                    system.position_collection.copy()
+                )
                 self.callback_params["radius"].append(system.radius.copy())
                 return
 
-
-    rod_post_processing_dict = defaultdict(list)  # list which collected data will be append
+    rod_post_processing_dict = defaultdict(
+        list
+    )  # list which collected data will be append
     # set the diagnostics for rod and collect data
     translation_sim.collect_diagnostics(rod).using(
         RodCallBack,
@@ -136,7 +132,9 @@ if __name__ == "__main__":
     )
 
     # Add callback functions for plotting position of the mesh rigid body later on
-    mesh_post_processing_dict = defaultdict(list)  # list which collected data will be append
+    mesh_post_processing_dict = defaultdict(
+        list
+    )  # list which collected data will be append
     translation_sim.collect_diagnostics(mesh_rigid_body).using(
         MeshRigidBodyCallBack,
         step_skip=step_skip,
@@ -150,33 +148,32 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, translation_sim, final_time, total_steps)
 
-
     if povray_viz:
-        datafile = PovraySceneDataFile("rod_pulling_cube",times=np.array(rod_post_processing_dict["time"]))
-        #add rod data
-        datafile.add_rod_group("rod",[rod_post_processing_dict])
-        
+        datafile = PovraySceneDataFile(
+            "rod_pulling_cube", times=np.array(rod_post_processing_dict["time"])
+        )
+        # add rod data
+        datafile.add_rod_group("rod", [rod_post_processing_dict])
+
         # add pipe mesh surface data
-        datafile.add_dynamic_mesh("cube",mesh,mesh_post_processing_dict)
+        datafile.add_dynamic_mesh("cube", mesh, mesh_post_processing_dict)
 
         # create new scene
         class CubeAppearence(DefaultAppearence):
             def __init__(self) -> None:
                 DefaultAppearence.__init__(self)
 
-            def dynamic_mesh(self,name):
+            def dynamic_mesh(self, name):
                 texture_path = None
                 normal_path = None
+
                 def color_func(frame):
-                    return [1,0,0,0] #red mesh
-                smooth_triangle = False #no smooth triangle since cube shape
-                return texture_path,normal_path,color_func,smooth_triangle
+                    return [1, 0, 0, 0]  # red mesh
 
+                smooth_triangle = False  # no smooth triangle since cube shape
+                return texture_path, normal_path, color_func, smooth_triangle
 
-        scene = PovrayScene(
-            FPS=20,
-            appearence=CubeAppearence()
-        )
+        scene = PovrayScene(FPS=20, appearence=CubeAppearence())
 
         # Add camera
         location = [20, 5, 0]
@@ -195,8 +192,7 @@ if __name__ == "__main__":
             color=[1, 1, 1],
         )
 
-
-        #add simulation objects to scene
+        # add simulation objects to scene
         scene.add_simulation_data(data=datafile.data_dict())
 
         # render scene
@@ -205,4 +201,3 @@ if __name__ == "__main__":
             rendering_name="rod_pulling_cube",
             multiprocessing_flag=True,
         )
-        

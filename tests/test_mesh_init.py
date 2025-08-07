@@ -54,7 +54,7 @@ class TestMesh2DFromPoints:
         mock_mesh = self.flat_mesh_init()
         calculated_vertices = np.array(
             [[-1.0, -1.0, 0.0], [1.0, -1.0, 0.0], [-1.0, 1.0, 0.0], [1.0, 1.0, 0.0]]
-        )
+        ).T
         assert_allclose(calculated_vertices, mock_mesh.vertices)
 
     def test_mesh_faces(self):
@@ -196,7 +196,7 @@ class TestMeshFromFile:
                 [1.0, -1.0, 1.0],
                 [1.0, 1.0, 1.0],
             ]
-        )
+        ).T
         assert_allclose(calculated_vertices, mock_mesh.vertices)
 
         """
@@ -214,7 +214,7 @@ class TestMeshFromFile:
                 [-1.0, 1.0, 1.0],
                 [-1.0, 1.0, -1.0],
             ]
-        )
+        ).T
         assert_allclose(calculated_vertices, mock_mesh.vertices)
 
     def test_mesh_faces(self):

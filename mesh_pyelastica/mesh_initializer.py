@@ -193,7 +193,7 @@ class Mesh:
     def face_indices_calculation(
         self, pvfaces: np.ndarray, n_faces: int, n_pv_faces: int
     ):
-        face_indices = np.zeros((n_faces, 3),dtype=int)
+        face_indices = np.zeros((n_faces, 3), dtype=int)
         vertex_no = 0
         face_count = 0
         for i in range(n_pv_faces):

@@ -49,7 +49,7 @@ class RodMeshSurfaceContactGridMethod(NoContact):
         nu: float,
         grid_dimension: int,
         exit_boundary_condition: bool,
-        surface_tol = 1e-4,
+        surface_tol=1e-4,
     ):
         super(RodMeshSurfaceContactGridMethod, self).__init__()
         """

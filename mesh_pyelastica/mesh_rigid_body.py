@@ -34,8 +34,8 @@ class MeshRigidBody(RigidBodyBase):
         self.density = density
         self.volume = volume
         self.mass = np.array([self.volume * self.density])
-        self.radius = 1 #for PyElastica code to work
-        self.length = 1 #for PyElastica code to work
+        self.radius = 1  # for PyElastica code to work
+        self.length = 1  # for PyElastica code to work
         normal = np.array([1.0, 0.0, 0.0]).reshape(3, 1)
         tangents = np.array([0.0, 0.0, 1.0]).reshape(3, 1)
         binormal = _batch_cross(tangents, normal)
@@ -102,16 +102,19 @@ class MeshRigidBody(RigidBodyBase):
                     self.face_normals_lagrangian[i, k] += (
                         self.director_collection[j, i, 0] * self.face_normals[j, k]
                     )
-         
+
         if mesh.vertex_normals is not None:
             self.has_vertex_normals = True
             self.vertex_normals = np.array(mesh.vertex_normals.copy())
-            self.vertex_normals_lagrangian = np.zeros((MaxDimension.value(), self.n_vertices))
+            self.vertex_normals_lagrangian = np.zeros(
+                (MaxDimension.value(), self.n_vertices)
+            )
             for i in range(3):
                 for j in range(3):
                     for k in range(self.n_vertices):
                         self.vertex_normals_lagrangian[i, k] += (
-                            self.director_collection[j, i, 0] * self.vertex_normals[j, k]
+                            self.director_collection[j, i, 0]
+                            * self.vertex_normals[j, k]
                         )
         else:
             self.has_vertex_normals = False
@@ -124,7 +127,7 @@ class MeshRigidBody(RigidBodyBase):
         )
 
     def update_attributes(self):
-        #update faces
+        # update faces
         _update_faces(
             self.director_collection,
             self.faces,
@@ -147,7 +150,7 @@ class MeshRigidBody(RigidBodyBase):
             self.face_normals_lagrangian,
             self.n_faces,
         )
-        #update vertices
+        # update vertices
         _update_positions(
             self.director_collection,
             self.vertices,
@@ -185,6 +188,7 @@ def _update_positions(
                     * direction_to_positions[j, k]
                 )
 
+
 @numba.njit(cache=True)
 def _update_faces(
     director_collection,
@@ -218,6 +222,4 @@ def _update_normals(
     for i in range(3):
         for j in range(3):
             for k in range(n_normals):
-                normals[i, k] += (
-                    director_collection[i, j, 0] * normals_lagrangian[j, k]
-                )
+                normals[i, k] += director_collection[i, j, 0] * normals_lagrangian[j, k]

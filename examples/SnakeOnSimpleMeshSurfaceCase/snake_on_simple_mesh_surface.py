@@ -8,15 +8,10 @@ from mesh_pyelastica import (
     RodMeshSurfaceContactGridMethodWithAnisotropicFriction,
     mesh_surface_integrate,
 )
-from svt import (
-    plot_video_with_surface,
-    PovraySceneDataFile
-)
+from svt import plot_video_with_surface, PovraySceneDataFile
 
 
-class SimpleSurfaceCase(
-    BaseSystemCollection, Contact, Forcing, CallBacks, Damping
-):
+class SimpleSurfaceCase(BaseSystemCollection, Contact, Forcing, CallBacks, Damping):
     pass
 
 
@@ -28,7 +23,7 @@ base_length = 0.35
 density = 1000
 n_elem = 50
 E = 1e6
-shear_modulus = 2*E/3
+shear_modulus = 2 * E / 3
 
 save_data = True
 povray_viz = True
@@ -195,12 +190,14 @@ plot_video_with_surface(
 
 
 if save_data:
-    datafile = PovraySceneDataFile("snake",times=np.array(post_processing_dict_list[0]["time"]))
-    #add snake data
-    datafile.add_rod_group("Snake",post_processing_dict_list)
-    
-    # add mesh surface data
-    datafile.add_static_mesh("Simple Mesh Surface",mesh)
+    datafile = PovraySceneDataFile(
+        "snake", times=np.array(post_processing_dict_list[0]["time"])
+    )
+    # add snake data
+    datafile.add_rod_group("Snake", post_processing_dict_list)
 
-    #save data
+    # add mesh surface data
+    datafile.add_static_mesh("Simple Mesh Surface", mesh)
+
+    # save data
     datafile.save_to("data")

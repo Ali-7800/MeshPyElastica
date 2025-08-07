@@ -8,23 +8,18 @@ from mesh_pyelastica import (
     compute_grid_size,
     RodMeshSurfaceContactGridMethod,
 )
-from svt import (
-    plot_video_with_surface,
-    PovraySceneDataFile
-)
+from svt import plot_video_with_surface, PovraySceneDataFile
 
 
-class PipeCase(
-    BaseSystemCollection, Contact, Forcing, CallBacks, Damping
-):
+class PipeCase(BaseSystemCollection, Contact, Forcing, CallBacks, Damping):
     pass
 
 
 pipe_sim = PipeCase()
-#import pipe mesh
-mesh = MeshFromFile(filepath=r"pipe.stl",invert_normals=True)
-mesh.rescale(1e-3*np.array([1,1,1])) #convert to m
-mesh.translate(-mesh.center) #center the mesh at origin
+# import pipe mesh
+mesh = MeshFromFile(filepath=r"pipe.stl", invert_normals=True)
+mesh.rescale(1e-3 * np.array([1, 1, 1]))  # convert to m
+mesh.translate(-mesh.center)  # center the mesh at origin
 
 final_time = 4
 base_length = 40e-3
@@ -32,7 +27,7 @@ density = 1e6
 n_elem = 100
 E = 1e7
 poisson_ratio = 0.5
-shear_modulus = E / 2*(poisson_ratio + 1.0)
+shear_modulus = E / 2 * (poisson_ratio + 1.0)
 
 save_data = True
 povray_viz = True
@@ -54,11 +49,13 @@ I = np.pi / 4 * base_radius**4
 volume = base_area * base_length
 nu = 3e-3
 
-direction = np.array([0.0, 1.0,-0.01])
+direction = np.array([0.0, 1.0, -0.01])
 direction /= np.linalg.norm(direction)
 normal = np.array([1.0, 0.0, 0.0])
 binormal = np.cross(direction, normal)
-start = np.array([0.0, -mesh.scale[1]/2-2*base_length/3, -2e-3+mesh.scale[2]/2])
+start = np.array(
+    [0.0, -mesh.scale[1] / 2 - 2 * base_length / 3, -2e-3 + mesh.scale[2] / 2]
+)
 
 volume = base_area * base_length
 
@@ -83,19 +80,14 @@ pipe_sim.dampen(rod).using(
     time_step=dt,
 )
 
-#create mesh surface
+# create mesh surface
 grid_size = compute_grid_size(rod)
 mesh_surface = MeshSurface(mesh, grid_dimension=3, grid_size=grid_size)
 pipe_sim.append(mesh_surface)
 
-#push rod into pipe
+# push rod into pipe
 class ConstantVelocityPush(NoForces):
-    def __init__(self,
-                 direction,
-                 speed,
-                 stop_time,
-                 ramp_up_time,
-                 n_elem):
+    def __init__(self, direction, speed, stop_time, ramp_up_time, n_elem):
         """ """
         super(ConstantVelocityPush, self).__init__()
         self.direction = direction
@@ -135,21 +127,23 @@ class ConstantVelocityPush(NoForces):
         n_elem,
     ):
         """ """
-        factor = min(time/ramp_up_time,1)
-        for i in range(n_elem+1):
+        factor = min(time / ramp_up_time, 1)
+        for i in range(n_elem + 1):
             velocity_collection[..., i] = factor * direction * speed
+
 
 pipe_sim.add_forcing_to(rod).using(
     ConstantVelocityPush,
-    direction = direction,
-    speed = 0.2*base_length,
+    direction=direction,
+    speed=0.2 * base_length,
     stop_time=final_time,
     ramp_up_time=1,
-    n_elem = int(n_elem/3),)
+    n_elem=int(n_elem / 3),
+)
 
 pipe_sim.add_forcing_to(rod).using(
-    GravityForces,
-    acc_gravity=np.array([0.0, 0.0, -9.80665]))
+    GravityForces, acc_gravity=np.array([0.0, 0.0, -9.80665])
+)
 
 pipe_sim.detect_contact_between(rod, mesh_surface).using(
     RodMeshSurfaceContactGridMethod,
@@ -157,7 +151,7 @@ pipe_sim.detect_contact_between(rod, mesh_surface).using(
     nu=1e-1,
     grid_dimension=3,
     exit_boundary_condition=False,
-    surface_tol = 1e-4
+    surface_tol=1e-4,
 )
 
 # Add callback functions for plotting position of the rod later on
@@ -212,12 +206,14 @@ plot_video_with_surface(
 
 
 if save_data:
-    datafile = PovraySceneDataFile("rod_in_pipe",times=np.array(post_processing_dict_list[0]["time"]))
-    #add rod data
-    datafile.add_rod_group("rod",post_processing_dict_list)
-    
-    # add pipe mesh surface data
-    datafile.add_static_mesh("pipe",mesh)
+    datafile = PovraySceneDataFile(
+        "rod_in_pipe", times=np.array(post_processing_dict_list[0]["time"])
+    )
+    # add rod data
+    datafile.add_rod_group("rod", post_processing_dict_list)
 
-    #save data
+    # add pipe mesh surface data
+    datafile.add_static_mesh("pipe", mesh)
+
+    # save data
     datafile.save_to("data")

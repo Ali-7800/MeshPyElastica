@@ -30,6 +30,8 @@ class MeshRigidBodyCallBack(CallBackBaseClass):
             self.callback_params["face_normal"].append(system.face_normals.copy())
             self.callback_params["directors"].append(system.director_collection.copy())
             if system.has_vertex_normals:
-                self.callback_params["vertex_normals"].append(system.vertex_normals.copy().T)
+                self.callback_params["vertex_normals"].append(
+                    system.vertex_normals.copy().T
+                )
             system.update_attributes()
             return

@@ -87,7 +87,6 @@ class RodMeshRigidBodyFreeJoint(FreeJoint):
         except TypeError:
             index_one = [index_one]
             index_two = [index_two]
-            
 
         for c, index_2 in enumerate(index_two):
             current_point_position = np.zeros((3,))
