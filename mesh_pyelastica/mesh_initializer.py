@@ -107,7 +107,7 @@ class Mesh:
         self.vertices = self.mesh.points.T
         try:
             self.vertex_normals = self.mesh.active_normals.T
-        except:
+        except AttributeError:
             self.vertex_normals = self.mesh.active_normals
         self.texture_vertices = self.mesh.active_t_coords
         self.face_indices = self.face_indices_calculation(

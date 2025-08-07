@@ -1,5 +1,5 @@
 __doc__ = """ Module containing joint classes to connect rods and mesh rigid bodies together. """
-__all__ = ["MeshRigidBodyRodFreeJoint"]
+__all__ = ["RodMeshRigidBodyFreeJoint"]
 
 from elastica.typing import SystemType
 from elastica._rotations import _skew_symmetrize
@@ -56,7 +56,7 @@ class RodMeshRigidBodyFreeJoint(FreeJoint):
         self.direction_to_point_from_center = direction_to_point_from_center
         try:
             self.block_size = len(self.k)
-        except:
+        except TypeError:
             self.block_size = 1
             self.distance_to_point_from_center = [self.distance_to_point_from_center]
             self.direction_to_point_from_center = [self.direction_to_point_from_center]
