@@ -1,7 +1,6 @@
 from svt import (
     PovrayScene,
 )
-import numpy as np
 import pickle as pk
 
 

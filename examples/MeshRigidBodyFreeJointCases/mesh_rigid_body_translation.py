@@ -1,7 +1,6 @@
 import numpy as np
 import os
 from elastica import *
-from numba import njit
 from mesh_pyelastica import (
     MeshFromFile,
     MeshRigidBodyCallBack,
