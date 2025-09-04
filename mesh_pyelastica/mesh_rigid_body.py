@@ -168,7 +168,7 @@ class MeshRigidBody(RigidBodyBase):
             )
 
 
-@numba.njit(cache=True)
+# @numba.njit(cache=True)
 def _update_positions(
     director_collection,
     positions,
@@ -183,7 +183,7 @@ def _update_positions(
             positions[i, k] += center_of_mass[i, 0]
             for j in range(3):
                 positions[i, k] += (
-                    distance_to_positions[i]
+                    distance_to_positions[k]
                     * director_collection[i, j, 0]
                     * direction_to_positions[j, k]
                 )
