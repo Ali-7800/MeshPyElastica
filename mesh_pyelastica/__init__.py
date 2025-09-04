@@ -1,5 +1,6 @@
 from mesh_pyelastica.mesh_connection import (
     RodMeshRigidBodyFreeJoint,
+    MeshRigidBodyMeshRigidBodyFreeJoint,
 )
 from mesh_pyelastica.mesh_surface import (
     MeshSurface,
@@ -12,6 +13,9 @@ from mesh_pyelastica.mesh_rigid_body import (
 from mesh_pyelastica.mesh_surface_contact import (
     RodMeshSurfaceContactGridMethod,
     RodMeshSurfaceContactGridMethodWithAnisotropicFriction,
+)
+from mesh_pyelastica.mesh_rigid_body_contact import (
+    RigidBodyRigidBody2DHingeContact
 )
 from mesh_pyelastica.mesh_surface_contact_utils import (
     compute_grid_size,
