@@ -241,9 +241,104 @@ def _batch_cylinder_triangle_intersection_check(
     cylinder_directors,
     cylinder_lengths,
     triangle_vertex_A,
-    triangle_vertex_B,
+    triangle_vertex_B, 
     triangle_vertex_C,
-):
-    """
-    To be implemented
-    """
+    surface_tolerance,
+    scales
+    ):
+
+    '''
+    This check intersections of corresponding triangles and cylinders.
+    ----------
+    cylinder_centers : numpy.ndarray
+    2D (dim, blocksize) array containing data with 'float' type.
+    cylinder_directors : numpy.ndarray
+    3D (dim, dim, blocksize) array containing data with 'float' type.
+    cylinder_lengths : numpy.ndarray
+    1D (blocksize) array containing data with 'float' type.
+    triangle_vertex_A : numpy.ndarray
+    2D (dim, blocksize) array containing data with 'float' type.
+    triangle_vertex_B : numpy.ndarray
+    2D (dim, blocksize) array containing data with 'float' type.
+    triangle_vertex_C : numpy.ndarray
+    2D (dim, blocksize) array containing data with 'float' type.
+    surface_tolerance : float
+    scales : integer
+    
+    Returns
+    -------
+    no_intersection_idx : numpy.ndarray
+        1D (blocksize) array containing data with 'bool' type.
+    center_distance_from_triangle : numpy.ndarray
+        1D (blocksize) array containing data with 'float' type.
+    '''
+
+    batchsize = cylinder_centers.shape[1]
+
+    center_distance_from_triangle = np.ones((batchsize))*1e6
+
+    transposed_cylinder_directors = np.transpose(cylinder_directors, (1, 0, 2))
+
+    cyl_triangle = np.empty((3,3,batchsize)) #converting to cyl frame (component, triangle point, batch iterator)
+    
+    cyl_triangle[:,0,:] = _batch_matvec(transposed_cylinder_directors, triangle_vertex_A - cylinder_centers)
+    cyl_triangle[:,1,:] = _batch_matvec(transposed_cylinder_directors, triangle_vertex_B - cylinder_centers)
+    cyl_triangle[:,2,:] = _batch_matvec(transposed_cylinder_directors, triangle_vertex_C - cylinder_centers)
+
+    cyl_triangle_center = np.zeros((3,batchsize))
+    for i in range(batchsize):
+        cyl_triangle_center[:,i] = (cyl_triangle[:,0,i]+cyl_triangle[:,1,i]+cyl_triangle[:,2,i]) / 3
+
+    cyl_triangle_scale = np.zeros((scales,3,3,batchsize)) #scale, component, point, batch iterator
+    for i in range(scales):
+        for letter in range(3):
+            for axis in range(3):
+                cyl_triangle_scale[i,axis,letter,:] = cyl_triangle_center[axis,:] + (cyl_triangle[axis,letter,:]-cyl_triangle_center[axis,:]) * (i+1)/scales
+    for i in range(batchsize):
+        min_distance = 1e6  # some large number
+        for scale in range(scales):
+            L = cylinder_lengths[i]
+            triangle_points = cyl_triangle_scale[scale,:,:,i]
+
+            z_min = -L / 2
+            z_max = L / 2
+
+            for k, j in zip([0, 1, 2], [1, 2, 0]):
+                q = triangle_points[:, k]
+                p = triangle_points[:, j]
+
+                # Ensure q[2] <= p[2]
+                if q[2] > p[2]:
+                    q, p = p, q
+
+                dz = p[2] - q[2]
+
+                if q[2] < z_max and p[2] > z_min:
+                    max_height = min(p[2], z_max)
+                    min_height = max(q[2], z_min)
+                    max_time = (max_height - q[2]) / dz
+                    min_time = (min_height - q[2]) / dz
+
+                    # Vector from q to p in xy
+                    dx = p[0] - q[0]
+                    dy = p[1] - q[1]
+                    dxy2 = dx**2 + dy**2
+                    if dxy2 < 1e-12:
+                        t_closest = 0.0
+                    else:
+                        t_closest = -(q[0]*dx + q[1]*dy) / dxy2
+
+                    t_closest = min(max_time, max(min_time, t_closest))
+
+                    # Interpolated point on edge
+                    interp_x = q[0] + t_closest * dx
+                    interp_y = q[1] + t_closest * dy
+
+                    dist = sqrt(interp_x**2 + interp_y**2)
+                    min_distance = min(min_distance, dist)
+
+        center_distance_from_triangle[i] = min(min_distance, center_distance_from_triangle[i])
+
+    no_intersection_idx = list(np.where((center_distance_from_triangle - cylinder_lengths > surface_tolerance))[0])
+
+    return no_intersection_idx, center_distance_from_triangle
