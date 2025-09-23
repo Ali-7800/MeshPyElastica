@@ -14,7 +14,6 @@ class MeshRigidBodyPointSpring(NoForces):
         distance_to_point_from_center,
         direction_to_point_from_center,
         point,
-        **kwargs,
     ):
         """
 
