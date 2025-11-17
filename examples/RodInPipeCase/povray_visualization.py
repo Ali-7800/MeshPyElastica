@@ -14,8 +14,12 @@ class RodInPipeAppearence(DefaultAppearence):
     def __init__(self) -> None:
         self.background_color = [0, 0, 0]
 
-    def static_mesh(self, name, frame):
-        return 1, 1, 1, 0.5
+    def static_mesh(self, name):
+        texture_path = None
+        normal_path = None
+        color = [1, 1, 1, 0.5]
+        smooth_triangle = False
+        return texture_path, normal_path, color, smooth_triangle
 
 
 scene = PovrayScene(FPS=20, appearence=RodInPipeAppearence())

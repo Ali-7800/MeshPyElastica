@@ -182,7 +182,7 @@ plot_video_with_surface(
     fps=rendering_fps,
     step=1,
     vis3D=True,
-    surface_vertices=mesh.vertices,
+    surface_vertices=mesh.vertices.T,
     x_limits=[-3, 3],
     y_limits=[-3, 3],
     z_limits=[-5, 1],

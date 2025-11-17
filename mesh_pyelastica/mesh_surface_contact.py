@@ -1,6 +1,5 @@
-from elastica import NoContact
-from elastica.typing import RodType, AllowedContactType
-from elastica.rod import RodBase
+from elastica.contact_forces import NoContact, common_check_systems_validity
+from elastica.typing import RodType, SurfaceType
 from mesh_pyelastica.mesh_surface import MeshSurface
 from numba import njit
 from elastica.contact_utils import (
@@ -9,10 +8,10 @@ from elastica.contact_utils import (
     _find_slipping_elements,
 )
 import numpy as np
-from mesh_pyelastica.mesh_surface_contact_utils import (
+from mesh_pyelastica.mesh_contact_utils import (
     _find_faces_from_2D_grid,
     _find_faces_from_3D_grid,
-    _batch_sphere_triangle_intersection_check,
+    rod_mesh_contact,
 )
 from elastica._linalg import (
     _batch_dot,
@@ -23,6 +22,8 @@ from elastica._linalg import (
     _batch_matrix_transpose,
 )
 from functools import partial
+from typing import TypeVar, Generic, Type
+from numpy.typing import NDArray
 
 
 class RodMeshSurfaceContactGridMethod(NoContact):
@@ -50,6 +51,7 @@ class RodMeshSurfaceContactGridMethod(NoContact):
         grid_dimension: int,
         exit_boundary_condition: bool,
         surface_tol=1e-4,
+        penetration_depth=np.inf,
     ):
         super(RodMeshSurfaceContactGridMethod, self).__init__()
         """
@@ -68,6 +70,7 @@ class RodMeshSurfaceContactGridMethod(NoContact):
         self.nu = nu
         self.grid_dimension = grid_dimension
         self.surface_tol = surface_tol
+        self.penetration_depth = penetration_depth
         if grid_dimension == 2:
             self.find_faces_from_grid = partial(
                 _find_faces_from_2D_grid,
@@ -83,13 +86,18 @@ class RodMeshSurfaceContactGridMethod(NoContact):
                 "Not a valid grid dimension, should either be 2 for 2D grids or 3 for 3D grids!"
             )
 
+    @property
+    def _allowed_system_two(self) -> list[Type]:
+        # Modify this list to include the allowed system types for contact
+        return [MeshSurface]
+
     def _check_systems_validity(
         self,
         system_one: RodType,
-        system_two: AllowedContactType,
+        system_two: SurfaceType,
     ) -> None:
         """
-        This checks the contact order and type of a SystemType object and an AllowedContactType object.
+        This checks the contact order and type of a SystemType object and a SurfaceType object.
         For the RodPlaneContact class system_one should be a rod and system_two should be a mesh surface.
         This also checks if chosen grid dimension matches the surface grid dimension.
 
@@ -98,18 +106,11 @@ class RodMeshSurfaceContactGridMethod(NoContact):
         system_one
             SystemType
         system_two
-            AllowedContactType
+            SurfaceType
         """
-        if not issubclass(system_one.__class__, RodBase) or not issubclass(
-            system_two.__class__, MeshSurface
-        ):
-            raise TypeError(
-                "Systems provided to the contact class have incorrect order/type. \n"
-                " First system is {0} and second system is {1}. \n"
-                " First system should be a rod, second should be a mesh surface".format(
-                    system_one.__class__, system_two.__class__
-                )
-            )
+        common_check_systems_validity(system_one, self._allowed_system_one)
+        common_check_systems_validity(system_two, self._allowed_system_two)
+
         if self.grid_dimension != system_two.grid_dimension:
             raise TypeError(
                 "Provided grid dimension does not match surface grid dimension. \n"
@@ -120,7 +121,10 @@ class RodMeshSurfaceContactGridMethod(NoContact):
             )
 
     def apply_contact(
-        self, system_one: RodType, system_two: AllowedContactType
+        self,
+        system_one: RodType,
+        system_two: SurfaceType,
+        time: np.float64 = np.float64(0.0),
     ) -> None:
         """
         Apply contact forces and torques between rod object and mesh surface object.
@@ -146,7 +150,7 @@ class RodMeshSurfaceContactGridMethod(NoContact):
             position_collection=system_one.position_collection,
         )
 
-        return apply_contact_numba(
+        return rod_mesh_contact(
             system_two.faces,
             system_two.face_normals,
             system_two.face_centers,
@@ -156,6 +160,7 @@ class RodMeshSurfaceContactGridMethod(NoContact):
             self.position_idx_array,
             self.face_idx_array,
             self.surface_tol,
+            self.penetration_depth,
             self.k,
             self.nu,
             system_one.radius,
@@ -198,6 +203,7 @@ class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(
         exit_boundary_condition: bool,
         static_mu_array: np.ndarray,
         kinetic_mu_array: np.ndarray,
+        penetration_depth=np.inf,
     ):
         """
         Parameters
@@ -225,6 +231,7 @@ class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(
             self, k, nu, grid_dimension, exit_boundary_condition
         )
         self.slip_velocity_tol = slip_velocity_tol
+        self.penetration_depth = penetration_depth
         self.gamma = gamma
         (
             self.static_mu_forward,
@@ -238,7 +245,10 @@ class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(
         ) = kinetic_mu_array
 
     def apply_contact(
-        self, system_one: RodType, system_two: AllowedContactType
+        self,
+        system_one: RodType,
+        system_two: SurfaceType,
+        time: np.float64 = np.float64(0.0),
     ) -> None:
         """
         Apply contact forces and torques between rod object and mesh surface object.
@@ -247,7 +257,7 @@ class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(
         ----------
         system_one: RodType
             Rod object.
-        system_two: AllowedContactType
+        system_two: SurfaceType
             mesh surface object.
 
         """
@@ -273,6 +283,7 @@ class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(
             self.position_idx_array,
             self.face_idx_array,
             self.surface_tol,
+            self.penetration_depth,
             self.slip_velocity_tol,
             self.k,
             self.nu,
@@ -297,139 +308,6 @@ class RodMeshSurfaceContactGridMethodWithAnisotropicFriction(
 
 
 @njit(cache=True)
-def apply_contact_numba(
-    faces,
-    face_normals,
-    face_centers,
-    element_position,
-    element_directors,
-    side_vectors,
-    position_idx_array,
-    face_idx_array,
-    surface_tol,
-    k,
-    nu,
-    radius,
-    mass,
-    velocity_collection,
-    external_forces,
-):
-    """
-    This function computes the plane force response on the element, in the
-    case of contact. Contact model given in Eqn 4.8 Gazzola et. al. RSoS 2018 paper
-    is used.
-
-    Parameters
-    ----------
-    system
-
-    Returns
-    -------
-    magnitude of the plane response
-    """
-
-    # Damping force response due to velocity towards the plane
-    element_velocity = _node_to_element_velocity(
-        mass=mass, node_velocity_collection=velocity_collection
-    )
-
-    if len(face_idx_array) > 0:
-        element_position_contacts = element_position[:, position_idx_array]
-        # element_directors_contacts = element_directors[:, :, position_idx_array]
-        contact_face_centers = face_centers[:, face_idx_array]
-        normals_on_elements = face_normals[:, face_idx_array]
-        radius_contacts = radius[position_idx_array]
-        element_velocity_contacts = element_velocity[:, position_idx_array]
-        contact_faces = faces[:, :, face_idx_array]
-        contact_faces_vertex_A = contact_faces[:, 0, :]
-        contact_faces_vertex_B = contact_faces[:, 1, :]
-        contact_faces_vertex_C = contact_faces[:, 2, :]
-        contact_faces_side_vectors = side_vectors[:, :, face_idx_array]
-        contact_faces_side_AB = contact_faces_side_vectors[:, 0, :]
-        contact_faces_side_AC = contact_faces_side_vectors[:, 1, :]
-        contact_faces_side_BC = contact_faces_side_vectors[:, 2, :]
-    else:
-        element_position_contacts = element_position
-        # element_directors_contacts = element_directors
-        contact_face_centers = np.zeros_like(element_position)
-        normals_on_elements = np.zeros_like(element_position)
-        radius_contacts = radius
-        element_velocity_contacts = element_velocity
-        contact_faces_vertex_A = np.zeros_like(element_position)
-        contact_faces_vertex_B = np.zeros_like(element_position)
-        contact_faces_vertex_C = np.zeros_like(element_position)
-        contact_faces_side_AB = np.zeros_like(element_position)
-        contact_faces_side_AC = np.zeros_like(element_position)
-        contact_faces_side_BC = np.zeros_like(element_position)
-
-    # intersection check
-    # TODO replace sphere-triangle intersection with cylinder-triangle intersection
-    (
-        no_intersection_idx,
-        distance_from_face_plane,
-    ) = _batch_sphere_triangle_intersection_check(
-        sphere_centers=element_position_contacts,
-        sphere_radii=radius_contacts,
-        triangle_centers=contact_face_centers,
-        triangle_normals=normals_on_elements,
-        triangle_vertices_A=contact_faces_vertex_A,
-        triangle_vertices_B=contact_faces_vertex_B,
-        triangle_vertices_C=contact_faces_vertex_C,
-        triangle_side_AB=contact_faces_side_AB,
-        triangle_side_AC=contact_faces_side_AC,
-        triangle_side_BC=contact_faces_side_BC,
-        surface_tol=surface_tol,
-    )
-
-    # Elastic force response due to penetration
-
-    plane_penetration = np.minimum(distance_from_face_plane - radius_contacts, 0.0)
-    elastic_force = -k * _batch_product_k_ik_to_ik(
-        plane_penetration, normals_on_elements
-    )
-
-    normal_component_of_element_velocity = _batch_dot(
-        normals_on_elements, element_velocity_contacts
-    )
-    damping_force = -nu * _batch_product_k_ik_to_ik(
-        normal_component_of_element_velocity, normals_on_elements
-    )
-
-    # Compute total plane response force
-    plane_response_force_contacts = elastic_force + damping_force
-
-    # Check if the rod elements are in contact with plane.
-    no_penetration_idx = np.where(
-        (distance_from_face_plane - radius_contacts) > surface_tol
-    )[0]
-    # check if the distance to the closest point on the triangle is smaller than the plane_intersection_radius (we can modify this later for cylinder)
-
-    # If rod element does not have any penetration with face plane, plane cannot apply response
-    # force on the element. Thus lets set plane response force to 0.0 for the no contact points.
-    plane_response_force_contacts[..., no_penetration_idx] = 0.0
-
-    # If rod element does not intersect with face, plane cannot apply response
-    # force on the element. Thus lets set plane response force to 0.0 for the no contact points.
-    plane_response_force_contacts[..., no_intersection_idx] = 0.0
-
-    plane_response_forces = np.zeros_like(external_forces)
-    for i in range(len(position_idx_array)):
-        plane_response_forces[
-            :, position_idx_array[i]
-        ] += plane_response_force_contacts[:, i]
-
-    # Update the external forces
-    _elements_to_nodes_inplace(plane_response_forces, external_forces)
-
-    return (
-        _batch_norm(plane_response_force_contacts),
-        no_penetration_idx,
-        no_intersection_idx,
-        normals_on_elements,
-    )
-
-
-@njit(cache=True)
 def anisotropic_friction(
     faces,
     face_centers,
@@ -439,6 +317,7 @@ def anisotropic_friction(
     position_idx_array,
     face_idx_array,
     surface_tol,
+    penetration_depth,
     slip_velocity_tol,
     k,
     nu,
@@ -466,7 +345,8 @@ def anisotropic_friction(
         no_penetration_idx,
         no_intersection_idx,
         normals_on_elements,
-    ) = apply_contact_numba(
+        element_position_contacts,
+    ) = rod_mesh_contact(
         faces,
         face_normals,
         face_centers,
@@ -476,6 +356,7 @@ def anisotropic_friction(
         position_idx_array,
         face_idx_array,
         surface_tol,
+        penetration_depth,
         k,
         nu,
         radius,

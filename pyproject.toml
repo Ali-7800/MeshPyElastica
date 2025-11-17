@@ -22,6 +22,7 @@ packages = [
 python = ">=3.10,<3.12"
 pyelastica = "^0.3"
 numpy = "^1.19.2"
+numba = "^0.57.1"
 pyvista = "^0.39.1"
 vtk = "<9.4.0"
 svt = { git = "git@github.com:Ali-7800/SVT.git", branch = "main", optional = true}

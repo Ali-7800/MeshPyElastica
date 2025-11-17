@@ -45,10 +45,6 @@ scene.add_simulation_data(data=data)
 
 # render scene
 if __name__ == "__main__":
-    # scene.render_frames(
-    #     output_images_directory = "data",
-    #     frames = [0,scene.total_frame-1]
-    # )
     scene.render_video(
         output_images_directory="data",
         rendering_name="snake_on_simple_mesh_surface",

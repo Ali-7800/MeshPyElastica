@@ -25,7 +25,7 @@ final_time = 4
 base_length = 40e-3
 density = 1e6
 n_elem = 100
-E = 1e7
+E = 1e6
 poisson_ratio = 0.5
 shear_modulus = E / 2 * (poisson_ratio + 1.0)
 
@@ -36,7 +36,7 @@ save_folder = os.path.join(current_path, "data")
 os.makedirs(save_folder, exist_ok=True)
 
 
-dt = 1e-5
+dt = 1e-4
 total_steps = int(final_time / dt)
 time_step = np.float64(final_time / total_steps)
 rendering_fps = 20
@@ -96,7 +96,7 @@ class ConstantVelocityPush(NoForces):
         self.ramp_up_time = ramp_up_time
         self.n_elem = n_elem
 
-    def apply_forces(self, system: SystemType, time=0.0):
+    def apply_forces(self, system, time):
         if time < self.stop_time:
             self.compute_forces(
                 system.velocity_collection,
@@ -147,7 +147,7 @@ pipe_sim.add_forcing_to(rod).using(
 
 pipe_sim.detect_contact_between(rod, mesh_surface).using(
     RodMeshSurfaceContactGridMethod,
-    k=1e1,
+    k=1e2,
     nu=1e-1,
     grid_dimension=3,
     exit_boundary_condition=False,
