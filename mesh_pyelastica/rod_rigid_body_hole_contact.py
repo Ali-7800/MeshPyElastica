@@ -1,12 +1,12 @@
 from elastica.contact_forces import NoContact, common_check_systems_validity
-from elastica.typing import RodType, SystemType
+from elastica.typing import RodType, SystemType, SurfaceType
 from typing import Type
-from elastica.rigidbody import RigidBodyBase
-from elastica.rod import RodBase
+from elastica.surface import Plane
 from numba import njit
 import numpy as np
 from functools import partial
 from mesh_pyelastica.mesh_rigid_body import MeshRigidBody
+from numpy.typing import NDArray
 from mesh_pyelastica.mesh_contact_utils import (
     rod_mesh_contact,
     _find_face_neighborhood,
@@ -18,275 +18,13 @@ from elastica._linalg import (
     _batch_product_k_ik_to_ik,
     _batch_product_i_ik_to_k,
     _batch_product_i_k_to_ik,
+    _batch_vec_oneD_vec_cross,
 )
 from elastica.contact_utils import (
     _node_to_element_velocity,
     _elements_to_nodes_inplace,
     _node_to_element_position,
 )
-
-
-class RodMeshRigidBodyContact(NoContact):
-    """
-    This class is for applying contact forces between a rod and a mesh rigid body.
-    This will work best with meshes with low number of faces
-
-    Examples
-    --------
-    How to define contact between a rod and mesh rigid body.
-
-    >>> simulator.detect_contact_between(rod, mesh_rigid_body).using(
-    ...    RodMeshRigidBodyContact,
-    ...    k = 1,
-    ...    nu = 1e-2,
-    ...    surface_tol = 1e-4,
-    ... )
-
-    """
-
-    def __init__(
-        self,
-        k: float,
-        nu: float,
-        surface_tol=1e-4,
-        penetration_depth=np.inf,
-    ):
-        super(RodMeshRigidBodyContact, self).__init__()
-        """
-        Parameters
-        ----------
-        k : float
-            Contact spring constant.
-        nu : float
-            Contact damping constant.
-        surface_tol : float
-            Contact surface tolerace constant.
-        """
-        self.k = k
-        self.nu = nu
-        self.surface_tol = surface_tol
-        self.penetration_depth = penetration_depth
-
-    @property
-    def _allowed_system_two(self) -> list[Type]:
-        # Modify this list to include the allowed system types for contact
-        return [MeshRigidBody]
-
-    def apply_contact(
-        self,
-        system_one: RodType,
-        system_two: SystemType,
-        time: np.float64 = np.float64(0.0),
-    ) -> None:
-        """
-        Apply contact forces and torques between a rod and a rigid body.
-
-        Parameters
-        ----------
-        system_one: RodType
-            Rod object.
-        system_two: SystemType
-            Rigid body object.
-
-        """
-
-        (
-            self.position_idx_array,
-            self.face_idx_array,
-            self.element_position,
-        ) = _find_face_neighborhood(
-            system_two.face_centers, system_one.position_collection, 1
-        )
-
-        (
-            plane_response_force_contacts_mag,
-            no_penetration_idx,
-            no_intersection_idx,
-            normals_on_elements,
-            element_position_contacts,
-        ) = rod_mesh_contact(
-            system_two.faces,
-            system_two.face_normals,
-            system_two.face_centers,
-            self.element_position,
-            system_one.director_collection,
-            system_two.side_vectors,
-            self.position_idx_array,
-            self.face_idx_array,
-            self.surface_tol,
-            self.penetration_depth,
-            self.k,
-            self.nu,
-            system_one.radius,
-            system_one.mass,
-            system_one.velocity_collection,
-            system_one.external_forces,
-        )
-        response_forces = -normals_on_elements * plane_response_force_contacts_mag
-        response_force_sum = np.sum(response_forces, axis=1)
-        system_two.external_forces[..., 0] += response_force_sum
-        # response_torques = _batch_cross(element_position_contacts-system_two.position_collection[..., 0].reshape(3,1),response_forces)
-        # response_torques_sum = np.sum(response_torques,axis=1)
-        # system_two.external_torques[..., 0] -= response_torques_sum
-
-
-class RodMeshRigidBodySubsetContact(NoContact):
-    """
-    This class is for applying contact forces between a rod and a region of the mesh rigid body.
-    This will work best with meshes with low number of faces
-
-    Examples
-    --------
-    How to define contact between a rod and mesh rigid body.
-
-    >>> simulator.detect_contact_between(rod, mesh_rigid_body).using(
-    ...    RodMeshRigidBodySubsetContact,
-    ...    k = 1,
-    ...    nu = 1e-2,
-    ...    surface_tol = 1e-4,
-    ...    subset_idx = [1,2,3],
-    ... )
-
-    """
-
-    def __init__(
-        self,
-        k: float,
-        nu: float,
-        subset_idx=list,
-        surface_tol=1e-4,
-        penetration_depth=np.inf,
-    ):
-        super(RodMeshRigidBodySubsetContact, self).__init__()
-        """
-        Parameters
-        ----------
-        k : float
-            Contact spring constant.
-        nu : float
-            Contact damping constant.
-        surface_tol : float
-            Contact surface tolerace constant.
-        """
-        self.k = k
-        self.nu = nu
-        self.surface_tol = surface_tol
-        self.subset_idx = subset_idx
-        self.penetration_depth = penetration_depth
-
-    @property
-    def _allowed_system_two(self) -> list[Type]:
-        # Modify this list to include the allowed system types for contact
-        return [MeshRigidBody]
-
-    def _check_systems_validity(
-        self,
-        system_one: RodType,
-        system_two: SystemType,
-    ) -> None:
-        """
-        This checks the contact order and type of a rod object and an SystemType object.
-        For the RodMeshRigidBodyContact class system_one should be a rod and system_two should be a rigid body.
-
-        Parameters
-        ----------
-        system_one
-            RodType
-        system_two
-            SystemType
-        """
-
-        common_check_systems_validity(system_one, self._allowed_system_one)
-        common_check_systems_validity(system_two, self._allowed_system_two)
-
-        # initialized these here to save time
-        (
-            self.position_idx_array,
-            self.face_idx_array,
-            self.element_position,
-        ) = _find_face_neighborhood(
-            system_two.face_centers[:, self.subset_idx],
-            system_one.position_collection,
-            1,
-        )
-        # for i in self.face_idx_array:
-        #     print(i)
-
-    def apply_contact(
-        self,
-        system_one: RodType,
-        system_two: SystemType,
-        time: np.float64 = np.float64(0.0),
-    ) -> None:
-        """
-        Apply contact forces and torques between a rod and a rigid body.
-
-        Parameters
-        ----------
-        system_one: RodType
-            Rod object.
-        system_two: SystemType
-            Rigid body object.
-
-        """
-
-        (
-            plane_response_force_contacts_mag,
-            no_penetration_idx,
-            no_intersection_idx,
-            normals_on_elements,
-            element_position_contacts,
-        ) = rod_mesh_contact(
-            system_two.faces[:, :, self.subset_idx],
-            system_two.face_normals[:, self.subset_idx],
-            system_two.face_centers[:, self.subset_idx],
-            self.element_position,
-            system_one.director_collection,
-            system_two.side_vectors[:, :, self.subset_idx],
-            self.position_idx_array,
-            self.face_idx_array,
-            self.surface_tol,
-            self.penetration_depth,
-            self.k,
-            self.nu,
-            system_one.radius,
-            system_one.mass,
-            system_one.velocity_collection,
-            system_one.external_forces,
-        )
-        self.apply_force_on_rigid_body(
-            normals_on_elements,
-            plane_response_force_contacts_mag,
-            system_two.external_forces,
-            element_position_contacts,
-            system_two.position_collection[:, 0].reshape(3, 1),
-            system_two.external_torques,
-            system_two.director_collection[:, :, 0],
-        )
-
-    @staticmethod
-    @njit(cache=True)
-    def apply_force_on_rigid_body(
-        normals_on_elements,
-        plane_response_force_contacts_mag,
-        system_two_external_forces,
-        element_position_contacts,
-        system_two_position,
-        system_two_external_torques,
-        system_two_director_collection,
-    ):
-        response_forces = -_batch_product_k_ik_to_ik(
-            plane_response_force_contacts_mag, normals_on_elements
-        )
-        response_force_sum = np.sum(response_forces, axis=1)
-        system_two_external_forces[:, 0] += response_force_sum
-        response_torques = _batch_cross(
-            element_position_contacts - system_two_position, response_forces
-        )
-        response_torques_sum = np.sum(response_torques, axis=1)
-        system_two_external_torques[:, 0] += (
-            system_two_director_collection @ response_torques_sum
-        )
 
 
 class RodMeshRigidBodyCircularHoleContact(NoContact):
@@ -900,6 +638,11 @@ class RigidBodyRigidBody2DHingeContact(NoContact):
         self.hinge_direction /= np.linalg.norm(self.hinge_direction)
 
     @property
+    def _allowed_system_one(self) -> list[Type]:
+        # Modify this list to include the allowed system types for contact
+        return [MeshRigidBody]
+
+    @property
     def _allowed_system_two(self) -> list[Type]:
         # Modify this list to include the allowed system types for contact
         return [MeshRigidBody]
@@ -1120,3 +863,422 @@ class RigidBodyRigidBody3DHingeContact(NoContact):
             current_hinge /= np.linalg.norm(current_hinge)
             system_one_external_torques[..., 0] -= kt * current_hinge + damping_torque
             system_two_external_torques[..., 0] += kt * current_hinge - damping_torque
+
+
+class MeshRigidBodyPlaneContact(NoContact):
+    """
+    This class is for applying contact forces between a mesh rigid body and a plane.
+
+    Examples
+    --------
+    How to define contact between a mesh rigid body and a plane.
+
+    >>> simulator.detect_contact_between(mesh_rigid_body,plane).using(
+    ...    MeshRigidBodyPlaneContact,
+    ...    k = 1,
+    ...    nu = 1e-2,
+    ...    surface_tol = 1e-4,
+    ... )
+
+    """
+
+    def __init__(
+        self,
+        k: float,
+        nu: float,
+        surface_tol: float = 1e-4,
+        velocity_damping_coefficient: float = 0.0,
+        friction_coefficient: float = 0.0,
+    ):
+        super(MeshRigidBodyPlaneContact, self).__init__()
+        """
+        Parameters
+        ----------
+        k : float
+            Contact spring constant.
+        nu : float
+            Contact damping constant.
+        surface_tol : float
+            Contact surface tolerace constant.
+        """
+        self.k = k
+        self.nu = nu
+        self.surface_tol = surface_tol
+        self.velocity_damping_coefficient = velocity_damping_coefficient
+        self.friction_coefficient = friction_coefficient
+
+    @property
+    def _allowed_system_one(self) -> list[Type]:
+        # Modify this list to include the allowed system types for contact
+        return [MeshRigidBody]
+
+    @property
+    def _allowed_system_two(self) -> list[Type]:
+        # Modify this list to include the allowed system types for contact
+        return [Plane]
+
+    def apply_contact(
+        self,
+        system_one: SystemType,
+        system_two: SurfaceType,
+        time: np.float64 = np.float64(0.0),
+    ) -> None:
+        """
+        Apply contact forces and torques between a rod and a rigid body.
+
+        Parameters
+        ----------
+        system_one: RodType
+            Rod object.
+        system_two: SystemType
+            Rigid body object.
+
+        """
+
+        self.mesh_plane_contact(
+            system_two.origin,
+            system_two.normal,
+            self.surface_tol,
+            self.k,
+            self.nu,
+            self.velocity_damping_coefficient,
+            self.friction_coefficient,
+            system_one.position_collection[..., 0].reshape((3, 1)),
+            system_one.director_collection[..., 0],
+            system_one.velocity_collection[..., 0].reshape((3, 1)),
+            system_one.omega_collection[..., 0],
+            system_one.distance_to_vertices,
+            system_one.direction_to_vertices,
+            system_one.external_forces,
+            system_one.external_torques,
+        )
+
+    @staticmethod
+    @njit(cache=True)
+    def mesh_plane_contact(
+        plane_origin: NDArray[np.float64],
+        plane_normal: NDArray[np.float64],
+        surface_tol: np.float64,
+        k: np.float64,
+        nu: np.float64,
+        velocity_damping_coefficient: np.float64,
+        friction_coefficient: np.float64,
+        position: NDArray[np.float64],
+        director: NDArray[np.float64],
+        velocity: NDArray[np.float64],
+        omega: NDArray[np.float64],
+        distance_to_vertices: NDArray[np.float64],
+        direction_to_vertices: NDArray[np.float64],
+        external_forces: NDArray[np.float64],
+        external_torques: NDArray[np.float64],
+    ):
+        """
+        This function computes the plane force response on the element, in the
+        case of contact. Contact model given in Eqn 4.8 Gazzola et. al. RSoS 2018 paper
+        is used.
+
+        Parameters
+        ----------
+        system
+
+        Returns
+        -------
+        magnitude of the plane response
+        """
+
+        # Elastic force response due to penetration
+        vector_to_vertices = _batch_product_k_ik_to_ik(
+            distance_to_vertices, director @ direction_to_vertices
+        )  # (N,)*(3,3)*(3,N)
+        vertex_positions = position + vector_to_vertices
+
+        distance_from_plane = _batch_product_i_ik_to_k(
+            plane_normal, (vertex_positions - plane_origin)
+        )
+        plane_penetration = np.minimum(distance_from_plane, 0.0)
+        elastic_force = -k * _batch_product_i_k_to_ik(plane_normal, plane_penetration)
+
+        # Damping force response due to velocity towards the plane
+        vertex_velocity = velocity + _batch_vec_oneD_vec_cross(
+            vector_to_vertices, omega
+        )  # (3,) + (3,) (3,N) v_com + omegaxr
+        normal_component_of_vertex_velocity = _batch_product_i_ik_to_k(
+            plane_normal, vertex_velocity
+        )
+        damping_force = -nu * _batch_product_i_k_to_ik(
+            plane_normal, normal_component_of_vertex_velocity
+        )
+
+        # Compute total plane response force
+        plane_response_force_total = elastic_force + damping_force
+
+        # Check if the rod elements are in contact with plane.
+        no_contact_point_idx = np.where((distance_from_plane) > surface_tol)[0]
+        # If rod element does not have any contact with plane, plane cannot apply response
+        # force on the element. Thus lets set plane response force to 0.0 for the no contact points.
+        plane_response_force_total[..., no_contact_point_idx] = 0.0
+
+        # Update the external forces
+        external_forces[..., 0] += np.sum(plane_response_force_total, axis=1)
+        response_torques = _batch_cross(vector_to_vertices, plane_response_force_total)
+        response_torques_sum = np.sum(response_torques, axis=1)
+        external_torques[..., 0] -= response_torques_sum
+
+
+class MeshRigidBodyMeshRigidBodyPlaneContact(NoContact):
+    """
+    This class is for applying contact forces between a plane within a mesh rigid body and a second mesh rigid body.
+
+    Examples
+    --------
+    How to define contact between a plane within a mesh rigid body and a second mesh rigid body.
+
+    >>> simulator.detect_contact_between(mesh_rigid_body, mesh_rigid_body).using(
+    ...    MeshRigidBodyMeshRigidBodyPlaneContact,
+    ...    k = 1,
+    ...    nu = 1e-2,
+    ...    surface_tol = 1e-4,
+    ...    direction_to_plane_center = np.array([0,0,1]),
+    ...    distance_to_plane_center = 1,
+    ...    plane_normal_lagrangian = np.array([0,0,1]),
+    ...    plane_width_direction = np.array([0,1,0]),
+    ...    plane_width = 0.5,
+    ...    plane_length_direction = np.array([1,0,0]),
+    ...    plane_length = 1,
+    ... )
+
+    """
+
+    def __init__(
+        self,
+        k: float,
+        nu: float,
+        direction_to_plane_center=np.array([0, 0, 1]),
+        distance_to_plane_center: float = 1,
+        plane_normal_lagrangian=np.array([0, 0, 1]),
+        plane_width_direction=np.array([0, 1, 0]),
+        plane_width: float = 0.5,
+        plane_length_direction=np.array([1, 0, 0]),
+        plane_length: float = 1,
+        surface_tol: float = 1e-4,
+        velocity_damping_coefficient: float = 0.0,
+        friction_coefficient: float = 0.0,
+        max_penetration_depth=np.inf,
+    ):
+        super(MeshRigidBodyMeshRigidBodyPlaneContact, self).__init__()
+        """
+        Parameters
+        ----------
+        k : float
+            Contact spring constant.
+        nu : float
+            Contact damping constant.
+        surface_tol : float
+            Contact surface tolerace constant.
+        """
+        self.k = k
+        self.nu = nu
+        self.surface_tol = surface_tol
+        self.velocity_damping_coefficient = velocity_damping_coefficient
+        self.friction_coefficient = friction_coefficient
+        self.direction_to_plane_center = direction_to_plane_center.reshape((3, 1))
+        self.distance_to_plane_center = distance_to_plane_center
+        self.plane_normal_lagrangian = plane_normal_lagrangian
+        assert (
+            np.dot(plane_normal_lagrangian, plane_width_direction) < 1e-6
+        )  # needs to be on the plane
+        self.plane_width_direction = plane_width_direction
+        self.plane_width = plane_width
+        assert (
+            np.dot(plane_normal_lagrangian, plane_length_direction) < 1e-6
+        )  # needs to be on the plane
+        self.plane_length_direction = plane_length_direction
+        self.plane_length = plane_length
+        self.max_penetration_depth = max_penetration_depth
+
+    @property
+    def _allowed_system_one(self) -> list[Type]:
+        # Modify this list to include the allowed system types for contact
+        return [MeshRigidBody]
+
+    @property
+    def _allowed_system_two(self) -> list[Type]:
+        # Modify this list to include the allowed system types for contact
+        return [MeshRigidBody]
+
+    def apply_contact(
+        self,
+        system_one: SystemType,
+        system_two: SurfaceType,
+        time: np.float64 = np.float64(0.0),
+    ) -> None:
+        """
+        Apply contact forces and torques between a rod and a rigid body.
+
+        Parameters
+        ----------
+        system_one: RodType
+            Rod object.
+        system_two: SystemType
+            Rigid body object.
+
+        """
+        self.mesh_plane_contact(
+            system_one.position_collection[..., 0].reshape((3, 1)),
+            system_one.director_collection[..., 0],
+            system_one.velocity_collection[..., 0].reshape((3, 1)),
+            system_one.omega_collection[..., 0],
+            system_one.external_forces,
+            system_one.external_torques,
+            system_two.position_collection[..., 0].reshape((3, 1)),
+            system_two.director_collection[..., 0],
+            system_two.velocity_collection[..., 0].reshape((3, 1)),
+            system_two.omega_collection[..., 0],
+            system_two.external_forces,
+            system_two.external_torques,
+            system_two.distance_to_vertices,
+            system_two.direction_to_vertices,
+            self.direction_to_plane_center,
+            self.distance_to_plane_center,
+            self.plane_width_direction,
+            self.plane_width,
+            self.plane_length_direction,
+            self.plane_length,
+            self.plane_normal_lagrangian,
+            self.surface_tol,
+            self.k,
+            self.nu,
+            self.velocity_damping_coefficient,
+            self.friction_coefficient,
+            self.max_penetration_depth,
+        )
+
+    @staticmethod
+    @njit(cache=True)
+    def mesh_plane_contact(
+        system_one_position: NDArray[np.float64],
+        system_one_director: NDArray[np.float64],
+        system_one_velocity: NDArray[np.float64],
+        system_one_omega: NDArray[np.float64],
+        system_one_external_forces: NDArray[np.float64],
+        system_one_external_torques: NDArray[np.float64],
+        system_two_position: NDArray[np.float64],
+        system_two_director: NDArray[np.float64],
+        system_two_velocity: NDArray[np.float64],
+        system_two_omega: NDArray[np.float64],
+        system_two_external_forces: NDArray[np.float64],
+        system_two_external_torques: NDArray[np.float64],
+        system_two_distance_to_vertices: NDArray[np.float64],
+        system_two_direction_to_vertices: NDArray[np.float64],
+        direction_to_plane_center: NDArray[np.float64],
+        distance_to_plane_center: float,
+        plane_width_direction: NDArray[np.float64],
+        plane_width: float,
+        plane_length_direction: NDArray[np.float64],
+        plane_length: float,
+        plane_normal_lagrangian: NDArray[np.float64],
+        surface_tol: np.float64,
+        k: np.float64,
+        nu: np.float64,
+        velocity_damping_coefficient: np.float64,
+        friction_coefficient: np.float64,
+        max_penetration_depth: np.float64,
+    ):
+        """
+        This function computes the plane force response on the element, in the
+        case of contact. Contact model given in Eqn 4.8 Gazzola et. al. RSoS 2018 paper
+        is used.
+
+        Parameters
+        ----------
+        system
+
+        Returns
+        -------
+        magnitude of the plane response
+        """
+
+        # Elastic force response due to penetration
+        vector_to_vertices = _batch_product_k_ik_to_ik(
+            system_two_distance_to_vertices,
+            system_two_director @ system_two_direction_to_vertices,
+        )  # (N,)*(3,3)*(3,N)
+        vertex_positions = system_two_position + vector_to_vertices
+        plane_normal = system_one_director @ plane_normal_lagrangian
+        vector_to_plane_origin = (
+            distance_to_plane_center * system_one_director @ direction_to_plane_center
+        )
+        plane_origin = system_one_position + vector_to_plane_origin
+        vertices_to_origin = vertex_positions - plane_origin
+        distance_from_plane = _batch_product_i_ik_to_k(plane_normal, vertices_to_origin)
+        plane_penetration = np.minimum(distance_from_plane, 0.0)
+
+        elastic_force = -k * _batch_product_i_k_to_ik(plane_normal, plane_penetration)
+
+        # Damping force response due to velocity towards the plane
+        vertex_velocity = system_two_velocity + _batch_vec_oneD_vec_cross(
+            vector_to_vertices, system_two_omega
+        )  # (3,) + (3,) (3,N) v_com + omegaxr
+        plane_velocity = system_one_velocity + np.cross(
+            vector_to_plane_origin.reshape((3,)), system_one_omega
+        ).reshape((3, 1))
+        normal_component_of_vertex_velocity = _batch_product_i_ik_to_k(
+            plane_normal, vertex_velocity - plane_velocity
+        )
+        damping_force = -nu * _batch_product_i_k_to_ik(
+            plane_normal, normal_component_of_vertex_velocity
+        )
+
+        # Compute total plane response force
+        plane_response_force_total = elastic_force + damping_force
+
+        # Check if the vertices are in contact with plane.
+        no_contact_point_idx = np.where((distance_from_plane) > surface_tol)[0]
+        # If vertex does not have any contact with plane, plane cannot apply response
+        # force on the element. Thus lets set plane response force to 0.0 for the no contact points.
+        plane_response_force_total[..., no_contact_point_idx] = 0.0
+
+        vertex_positions_projected_on_plane = (
+            vertices_to_origin
+            - _batch_product_i_k_to_ik(plane_normal, distance_from_plane)
+        )
+        distances_in_width_direction = np.abs(
+            _batch_product_i_ik_to_k(
+                system_one_director @ plane_width_direction,
+                vertex_positions_projected_on_plane,
+            )
+        )
+        distances_in_length_direction = np.abs(
+            _batch_product_i_ik_to_k(
+                system_one_director @ plane_length_direction,
+                vertex_positions_projected_on_plane,
+            )
+        )
+        no_intersection_in_width_direction_idx = np.where(
+            ((distances_in_width_direction) > plane_width)
+        )[0]
+        no_intersection_in_length_direction_idx = np.where(
+            ((distances_in_length_direction) > plane_length)
+        )[0]
+
+        # If vertex does not have intersect plane, plane cannot apply response
+        plane_response_force_total[..., no_intersection_in_width_direction_idx] = 0.0
+        plane_response_force_total[..., no_intersection_in_length_direction_idx] = 0.0
+
+        # if objects penetrates past max penetration depth (usually means it is on the other side) set force to zero
+        deep_penetration_idx = np.where(-plane_penetration > max_penetration_depth)[0]
+        plane_response_force_total[..., deep_penetration_idx] = 0.0
+
+        # Update the external forces
+        forces_sum = np.sum(plane_response_force_total, axis=1)
+        system_two_external_forces[..., 0] += forces_sum
+        system_one_external_forces[..., 0] -= forces_sum
+        system_two_external_torques[..., 0] -= np.sum(
+            _batch_cross(vector_to_vertices, plane_response_force_total), axis=1
+        )
+        system_one_external_torques[..., 0] += np.sum(
+            _batch_cross(
+                vertex_positions - system_one_position, plane_response_force_total
+            ),
+            axis=1,
+        )
