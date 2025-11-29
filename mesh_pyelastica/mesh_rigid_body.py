@@ -41,6 +41,7 @@ class MeshRigidBody(RigidBodyBase):
         binormal = _batch_cross(tangents, normal)
         self.faces = mesh.faces.copy()
         self.n_faces = mesh.n_faces
+
         self.n_vertices = mesh.n_vertices
         self.face_centers = np.array(mesh.face_centers.copy())
         self.face_normals = np.array(mesh.face_normals.copy())
@@ -102,6 +103,20 @@ class MeshRigidBody(RigidBodyBase):
                     self.face_normals_lagrangian[i, k] += (
                         self.director_collection[j, i, 0] * self.face_normals[j, k]
                     )
+
+        self.side_vectors = np.zeros((3, 3, self.n_faces))  # coords,sides,faces
+        self.side_vectors[:, 0, :] = self.faces[:, 1, :] - self.faces[:, 0, :]  # AB
+        self.side_vectors[:, 1, :] = self.faces[:, 2, :] - self.faces[:, 0, :]  # AC
+        self.side_vectors[:, 2, :] = self.faces[:, 2, :] - self.faces[:, 1, :]  # BC
+        self.side_vectors_lagrangian = np.zeros((MaxDimension.value(), 3, self.n_faces))
+        for side in range(3):
+            for i in range(3):
+                for j in range(3):
+                    for k in range(self.n_faces):
+                        self.side_vectors_lagrangian[i, side, k] += (
+                            self.director_collection[j, i, 0]
+                            * self.side_vectors[j, side, k]
+                        )
 
         if mesh.vertex_normals is not None:
             self.has_vertex_normals = True
@@ -166,9 +181,19 @@ class MeshRigidBody(RigidBodyBase):
                 self.vertex_normals_lagrangian,
                 self.n_vertices,
             )
+        # update sides
+        for side in range(3):
+            temp = self.side_vectors[:, side, :]
+            _update_normals(
+                self.director_collection,
+                temp,
+                self.side_vectors_lagrangian[:, side, :],
+                self.n_faces,
+            )
+            self.side_vectors[:, side, :] = temp
 
 
-# @numba.njit(cache=True)
+@numba.njit(cache=True)
 def _update_positions(
     director_collection,
     positions,

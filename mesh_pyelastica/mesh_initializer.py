@@ -165,7 +165,7 @@ class Mesh:
                 faces_temp.append(face)
             else:
                 vertex_no += 1
-                # this current face is a square so we subdivide into two triangles
+                # this current face has 4 vertices so we subdivide into two triangles
                 n_faces += 2
                 face_1 = []
                 face_2 = []
@@ -205,7 +205,7 @@ class Mesh:
                 vertex_no += 4
                 face_count += 1
             else:
-                # face is a square
+                # face has 4 vertices
                 face_indices[face_count, :] = pvfaces[
                     [vertex_no + 1, vertex_no + 2, vertex_no + 3]
                 ]
@@ -238,7 +238,7 @@ class Mesh:
                 face_normals[:, face_count] = pyvista_face_normals[i, :]
                 face_count += 1
             else:
-                # face is a square, both triangles share same normal
+                # face has 4 vertices, both triangles share same normal
                 vertex_no += 5
                 face_normals[:, face_count] = pyvista_face_normals[i, :]
                 face_normals[:, face_count + 1] = pyvista_face_normals[i, :]
@@ -333,6 +333,20 @@ class Mesh:
         self.mesh = self.mesh.rotate_vector(axis, angle)
         self.orientation_cube = self.orientation_cube.rotate_vector(axis, angle)
         self.update()
+
+    def __getitem__(self, key):
+        """
+        Parameters: {key: index or list of indices}
+        ex : mesh[[0,1]]
+
+        This method returns a subset of the mesh that includes the given faces.
+        """
+        new_mesh = Mesh(self.invert_normals)
+        new_mesh.mesh = self.mesh
+        new_mesh.orientation_cube = self.orientation_cube
+        new_mesh.update()
+        new_mesh.face_indices = self.face_indices[key]
+        return new_mesh
 
 
 class MeshFromFile(Mesh):
