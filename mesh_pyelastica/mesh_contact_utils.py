@@ -8,10 +8,6 @@ from elastica.contact_utils import (
 from elastica._linalg import (
     _batch_dot,
     _batch_norm,
-)
-from elastica._linalg import (
-    _batch_dot,
-    _batch_norm,
     _batch_product_k_ik_to_ik,
 )
 from mesh_pyelastica.mesh_surface_integrator import BoundaryError
