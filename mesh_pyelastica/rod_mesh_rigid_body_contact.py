@@ -10,16 +10,7 @@ from mesh_pyelastica.mesh_contact_utils import (
 )
 from elastica._linalg import (
     _batch_cross,
-    _batch_norm,
     _batch_product_k_ik_to_ik,
-    _batch_product_i_ik_to_k,
-    _batch_product_i_k_to_ik,
-    _batch_vec_oneD_vec_cross,
-)
-from elastica.contact_utils import (
-    _node_to_element_velocity,
-    _elements_to_nodes_inplace,
-    _node_to_element_position,
 )
 
 

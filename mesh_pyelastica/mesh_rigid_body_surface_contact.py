@@ -8,8 +8,6 @@ from mesh_pyelastica.mesh_rigid_body import MeshRigidBody
 from numpy.typing import NDArray
 from elastica._linalg import (
     _batch_cross,
-    _batch_dot,
-    _batch_norm,
     _batch_product_k_ik_to_ik,
     _batch_product_i_ik_to_k,
     _batch_product_i_k_to_ik,

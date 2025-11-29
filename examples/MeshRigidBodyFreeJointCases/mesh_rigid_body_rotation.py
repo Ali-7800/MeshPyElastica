@@ -6,7 +6,7 @@ from mesh_pyelastica import (
     MeshRigidBodyCallBack,
     RodMeshRigidBodyFreeJoint,
     MeshRigidBody,
-    MeshRigidBodyPointSpring
+    MeshRigidBodyPointSpring,
 )
 from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
 
@@ -19,7 +19,7 @@ if __name__ == "__main__":
     rotation_sim = RotationCase()
     # import cube mesh
     mesh = MeshFromFile(filepath=r"cube.stl", invert_normals=True)
-    mesh.rescale([1,1,3]) #rescale to make it rectangular
+    mesh.rescale([1, 1, 3])  # rescale to make it rectangular
 
     final_time = 10
     base_length = 2
@@ -50,7 +50,7 @@ if __name__ == "__main__":
     direction = np.array([0.0, 1.0, 0.0])
     normal = np.array([1.0, 0.0, 0.0])
     binormal = np.cross(direction, normal)
-    start = direction+2*binormal
+    start = direction + 2 * binormal
 
     volume = base_area * base_length
 
@@ -79,16 +79,16 @@ if __name__ == "__main__":
     mesh_rigid_body = MeshRigidBody(
         mesh,
         center_of_mass=mesh.center,
-        mass_second_moment_of_inertia=1e3*np.eye(3),
+        mass_second_moment_of_inertia=1e3 * np.eye(3),
         density=1e3,
         volume=1,
     )
     rotation_sim.append(mesh_rigid_body)
 
     # connect mesh rigid body and rod
-    connection_point_direction = start-mesh.center
+    connection_point_direction = start - mesh.center
     distance_to_connection_point = np.linalg.norm(connection_point_direction)
-    connection_point_direction/=distance_to_connection_point
+    connection_point_direction /= distance_to_connection_point
     rotation_sim.connect(
         rod, mesh_rigid_body, first_connect_idx=0, second_connect_idx=0
     ).using(
@@ -99,15 +99,14 @@ if __name__ == "__main__":
         direction_to_point_from_center=connection_point_direction,
     )
 
-    #constrain mesh rigid body at a point off the center
+    # constrain mesh rigid body at a point off the center
     rotation_sim.add_forcing_to(mesh_rigid_body).using(
         MeshRigidBodyPointSpring,
         k=1e3,
         nu=1e-1,
         distance_to_point_from_center=2,
         direction_to_point_from_center=-binormal,
-        point=-2*binormal,
-
+        point=-2 * binormal,
     )
 
     # pull rod upwards
@@ -165,7 +164,8 @@ if __name__ == "__main__":
 
     if povray_viz:
         datafile = PovraySceneDataFile(
-            "rod_pulling_rectangular_prism", times=np.array(rod_post_processing_dict["time"])
+            "rod_pulling_rectangular_prism",
+            times=np.array(rod_post_processing_dict["time"]),
         )
         # add rod data
         datafile.add_rod_group("rod", [rod_post_processing_dict])

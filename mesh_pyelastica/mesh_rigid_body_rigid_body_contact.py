@@ -1,29 +1,16 @@
-from elastica.contact_forces import NoContact, common_check_systems_validity
-from elastica.typing import RodType, SystemType, SurfaceType
+from elastica.contact_forces import NoContact
+from elastica.typing import SurfaceType, SystemType
 from typing import Type
-from elastica.surface import Plane
 from numba import njit
 import numpy as np
-from functools import partial
 from mesh_pyelastica.mesh_rigid_body import MeshRigidBody
 from numpy.typing import NDArray
-from mesh_pyelastica.mesh_contact_utils import (
-    rod_mesh_contact,
-    _find_face_neighborhood,
-    compute_grid_size,
-)
 from elastica._linalg import (
     _batch_cross,
-    _batch_norm,
     _batch_product_k_ik_to_ik,
     _batch_product_i_ik_to_k,
     _batch_product_i_k_to_ik,
     _batch_vec_oneD_vec_cross,
-)
-from elastica.contact_utils import (
-    _node_to_element_velocity,
-    _elements_to_nodes_inplace,
-    _node_to_element_position,
 )
 
 

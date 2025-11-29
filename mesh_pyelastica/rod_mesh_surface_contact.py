@@ -22,8 +22,7 @@ from elastica._linalg import (
     _batch_matrix_transpose,
 )
 from functools import partial
-from typing import TypeVar, Generic, Type
-from numpy.typing import NDArray
+from typing import Type
 
 
 class RodMeshSurfaceContactGridMethod(NoContact):

@@ -2,7 +2,6 @@ __doc__ = """ Module containing callback and datafile classes. """
 __all__ = ["MeshRigidBodyCallBack"]
 
 from elastica import CallBackBaseClass
-import numpy as np
 
 
 class MeshRigidBodyCallBack(CallBackBaseClass):
