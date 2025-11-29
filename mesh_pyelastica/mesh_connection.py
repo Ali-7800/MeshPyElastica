@@ -2,14 +2,18 @@ __doc__ = """ Module containing joint classes to connect rods and mesh rigid bod
 __all__ = ["RodMeshRigidBodyFreeJoint"]
 
 from elastica.typing import SystemType
-from elastica._rotations import (_inv_rotate)
+from elastica._rotations import _inv_rotate
 from elastica import FreeJoint
 import numpy as np
 from numba import njit
 
+
 @njit(cache=True)
 def skew_symmetrize_1D(vec):
-    return np.array([[0.0, -vec[2], vec[1]], [vec[2], 0.0, -vec[0]], [-vec[1] , vec[0], 0.0]])
+    return np.array(
+        [[0.0, -vec[2], vec[1]], [vec[2], 0.0, -vec[0]], [-vec[1], vec[0], 0.0]]
+    )
+
 
 class RodMeshRigidBodyFreeJoint(FreeJoint):
     """
@@ -62,13 +66,17 @@ class RodMeshRigidBodyFreeJoint(FreeJoint):
             self.block_size = len(self.k)
         except TypeError:
             self.block_size = 1
-            self.distance_to_point_from_center = np.array([self.distance_to_point_from_center])
-            self.direction_to_point_from_center = np.array([self.direction_to_point_from_center])
+            self.distance_to_point_from_center = np.array(
+                [self.distance_to_point_from_center]
+            )
+            self.direction_to_point_from_center = np.array(
+                [self.direction_to_point_from_center]
+            )
             self.k = np.array([self.k])
             self.nu = np.array([self.nu])
 
     def apply_forces(
-        self, system_one: SystemType, index_one, system_two: SystemType, index_two
+        self, system_one: SystemType, index_one, system_two: SystemType, index_two, time
     ):
         """
         Apply joint force to the connected rod objects.
@@ -95,7 +103,9 @@ class RodMeshRigidBodyFreeJoint(FreeJoint):
         # system_two_omega_collection_skew = _skew_symmetrize(
         #             system_two.omega_collection
         #         )
-        system_two_omega_collection_skew = skew_symmetrize_1D(system_two.omega_collection[...,0])
+        system_two_omega_collection_skew = skew_symmetrize_1D(
+            system_two.omega_collection[..., 0]
+        )
 
         self.rod_rigid_body_spring_damper(
             system_one.position_collection,
@@ -120,26 +130,26 @@ class RodMeshRigidBodyFreeJoint(FreeJoint):
     @staticmethod
     @njit(cache=True)
     def rod_rigid_body_spring_damper(
-            system_one_position_collection,
-            system_two_position_collection,
-            system_one_velocity_collection,
-            system_two_velocity_collection,
-            system_two_director_collection,
-            system_two_omega_collection_skew,
-            system_one_external_forces,
-            system_two_external_forces,
-            system_two_external_torques,
-            distance_to_point_from_center,
-            direction_to_point_from_center,
-            index_one,
-            index_two,
-            k,
-            nu,
-        ):
+        system_one_position_collection,
+        system_two_position_collection,
+        system_one_velocity_collection,
+        system_two_velocity_collection,
+        system_two_director_collection,
+        system_two_omega_collection_skew,
+        system_one_external_forces,
+        system_two_external_forces,
+        system_two_external_torques,
+        distance_to_point_from_center,
+        direction_to_point_from_center,
+        index_one,
+        index_two,
+        k,
+        nu,
+    ):
         for c in range(len(index_two)):
             current_point_position = np.zeros((3,))
             current_point_velocity = np.zeros((3,))
-            Qd =  np.zeros((3,))
+            Qd = np.zeros((3,))
             for a in range(3):
                 current_point_position[a] += system_two_position_collection[
                     a, index_two[c]
@@ -158,7 +168,10 @@ class RodMeshRigidBodyFreeJoint(FreeJoint):
                         * system_two_omega_collection_skew[a, b]
                         * ((direction_to_point_from_center[c])[b])
                     )  # vp = vcom + d(wxN)
-                    Qd[a] += system_two_director_collection[a,b, index_two[c]]*direction_to_point_from_center[c,b]
+                    Qd[a] += (
+                        system_two_director_collection[a, b, index_two[c]]
+                        * direction_to_point_from_center[c, b]
+                    )
 
             end_distance_vector = (
                 current_point_position
@@ -181,6 +194,7 @@ class RodMeshRigidBodyFreeJoint(FreeJoint):
                 Qd,
                 total_force,
             )  # rxF
+
 
 class MeshRigidBodyMeshRigidBodyFreeJoint(FreeJoint):
     """
@@ -245,15 +259,23 @@ class MeshRigidBodyMeshRigidBodyFreeJoint(FreeJoint):
             self.block_size = len(self.k)
         except TypeError:
             self.block_size = 1
-            self.distance_to_point_from_center_1 = np.array([self.distance_to_point_from_center_1])
-            self.direction_to_point_from_center_1 = np.array([self.direction_to_point_from_center_1])
-            self.distance_to_point_from_center_2 = np.array([self.distance_to_point_from_center_2])
-            self.direction_to_point_from_center_2 = np.array([self.direction_to_point_from_center_2])
+            self.distance_to_point_from_center_1 = np.array(
+                [self.distance_to_point_from_center_1]
+            )
+            self.direction_to_point_from_center_1 = np.array(
+                [self.direction_to_point_from_center_1]
+            )
+            self.distance_to_point_from_center_2 = np.array(
+                [self.distance_to_point_from_center_2]
+            )
+            self.direction_to_point_from_center_2 = np.array(
+                [self.direction_to_point_from_center_2]
+            )
             self.k = np.array([self.k])
             self.nu = np.array([self.nu])
 
     def apply_forces(
-        self, system_one: SystemType, index_one, system_two: SystemType, index_two
+        self, system_one: SystemType, index_one, system_two: SystemType, index_two, time
     ):
         """
         Apply joint force to the connected objects.
@@ -281,35 +303,37 @@ class MeshRigidBodyMeshRigidBodyFreeJoint(FreeJoint):
         # system_two_omega_collection_skew = _skew_symmetrize(
         #     system_two.omega_collection
         # )
-        system_one_omega_collection_skew = skew_symmetrize_1D(system_one.omega_collection[...,0])
-        system_two_omega_collection_skew = skew_symmetrize_1D(system_two.omega_collection[...,0])
+        system_one_omega_collection_skew = skew_symmetrize_1D(
+            system_one.omega_collection[..., 0]
+        )
+        system_two_omega_collection_skew = skew_symmetrize_1D(
+            system_two.omega_collection[..., 0]
+        )
 
-            
         self.rigid_body_rigid_body_spring_damper(
-        system_one.position_collection,
-        system_two.position_collection,
-        system_one.velocity_collection,
-        system_two.velocity_collection,
-        system_one.external_forces,
-        system_two.external_forces,
-        system_one.external_torques,
-        system_two.external_torques,
-        system_one.director_collection,
-        system_two.director_collection,
-        system_one_omega_collection_skew,
-        system_two_omega_collection_skew,
-        self.distance_to_point_from_center_1,
-        self.direction_to_point_from_center_1,
-        self.distance_to_point_from_center_2,
-        self.direction_to_point_from_center_2,
-        index_one,
-        index_two,
-        self.k,
-        self.nu,
+            system_one.position_collection,
+            system_two.position_collection,
+            system_one.velocity_collection,
+            system_two.velocity_collection,
+            system_one.external_forces,
+            system_two.external_forces,
+            system_one.external_torques,
+            system_two.external_torques,
+            system_one.director_collection,
+            system_two.director_collection,
+            system_one_omega_collection_skew,
+            system_two_omega_collection_skew,
+            self.distance_to_point_from_center_1,
+            self.direction_to_point_from_center_1,
+            self.distance_to_point_from_center_2,
+            self.direction_to_point_from_center_2,
+            index_one,
+            index_two,
+            self.k,
+            self.nu,
         )
 
         return
-
 
     @staticmethod
     @njit(cache=True)
@@ -335,7 +359,7 @@ class MeshRigidBodyMeshRigidBodyFreeJoint(FreeJoint):
         k,
         nu,
     ):
-        
+
         for c in range(len(index_two)):
             current_point_position_1 = np.zeros((3,))
             current_point_velocity_1 = np.zeros((3,))
@@ -377,32 +401,37 @@ class MeshRigidBodyMeshRigidBodyFreeJoint(FreeJoint):
                         * system_two_omega_collection_skew[a, b]
                         * ((direction_to_point_from_center_2[c])[b])
                     )  # vp = vcom + d(wxN)
-                    Qd1[a] += system_one_director_collection[a,b, index_one[c]]*direction_to_point_from_center_1[c,b]
-                    Qd2[a] += system_two_director_collection[a,b, index_two[c]]*direction_to_point_from_center_2[c,b]
+                    Qd1[a] += (
+                        system_one_director_collection[a, b, index_one[c]]
+                        * direction_to_point_from_center_1[c, b]
+                    )
+                    Qd2[a] += (
+                        system_two_director_collection[a, b, index_two[c]]
+                        * direction_to_point_from_center_2[c, b]
+                    )
 
-            end_distance_vector = (
-                current_point_position_2
-                - current_point_position_1
-            )
+            end_distance_vector = current_point_position_2 - current_point_position_1
             elastic_force = k[c] * end_distance_vector
 
-            relative_velocity = (
-                current_point_velocity_2
-                - current_point_velocity_1
-            )
+            relative_velocity = current_point_velocity_2 - current_point_velocity_1
             damping_force = nu[c] * relative_velocity
 
             total_force = elastic_force + damping_force
             system_one_external_forces[..., index_one[c]] += total_force
             system_two_external_forces[..., index_two[c]] -= total_force
-            system_one_external_torques[..., index_one[c]] -= distance_to_point_from_center_1[c] * np.cross(
-                Qd1 ,
+            system_one_external_torques[
+                ..., index_one[c]
+            ] -= distance_to_point_from_center_1[c] * np.cross(
+                Qd1,
                 total_force,
             )  # rxF
-            system_two_external_torques[..., index_two[c]] += distance_to_point_from_center_2[c] * np.cross(
+            system_two_external_torques[
+                ..., index_two[c]
+            ] += distance_to_point_from_center_2[c] * np.cross(
                 Qd2,
                 total_force,
             )  # rxF
+
 
 class MeshRigidBodyMeshRigidBodyHingeJoint(MeshRigidBodyMeshRigidBodyFreeJoint):
     """
@@ -463,12 +492,14 @@ class MeshRigidBodyMeshRigidBodyHingeJoint(MeshRigidBodyMeshRigidBodyFreeJoint):
 
 
         """
-        super().__init__(k,
-                         nu,
-                         distance_to_point_from_center_1,
-                         direction_to_point_from_center_1,
-                         distance_to_point_from_center_2,
-                         direction_to_point_from_center_2,)
+        super().__init__(
+            k,
+            nu,
+            distance_to_point_from_center_1,
+            direction_to_point_from_center_1,
+            distance_to_point_from_center_2,
+            direction_to_point_from_center_2,
+        )
         self.normal_direction = normal_direction / np.linalg.norm(normal_direction)
         # additional in-plane constraint through restoring torque
         # stiffness of the restoring constraint -- tuned empirically
@@ -476,34 +507,26 @@ class MeshRigidBodyMeshRigidBodyHingeJoint(MeshRigidBodyMeshRigidBodyFreeJoint):
 
     # Apply force is same as free joint
     def apply_forces(
-        self,
-        system_one: SystemType,
-        index_one,
-        system_two: SystemType,
-        index_two,
+        self, system_one: SystemType, index_one, system_two: SystemType, index_two, time
     ):
-        return super().apply_forces(system_one, index_one, system_two, index_two)
-    
+        return super().apply_forces(system_one, index_one, system_two, index_two, time)
+
     def apply_torques(
-        self,
-        system_one: SystemType,
-        index_one,
-        system_two: SystemType,
-        index_two,
+        self, system_one: SystemType, index_one, system_two: SystemType, index_two, time
     ):
         index_one = np.array([index_one])
         index_two = np.array([index_two])
         self.rigid_body_rigid_body_2D_rotational_spring_damper(
-        self.normal_direction,
-        system_one.director_collection,
-        system_two.director_collection,
-        index_one,
-        index_two,
-        system_one.external_torques,
-        system_two.external_torques,
-        self.kt,
+            self.normal_direction,
+            system_one.director_collection,
+            system_two.director_collection,
+            index_one,
+            index_two,
+            system_one.external_torques,
+            system_two.external_torques,
+            self.kt,
         )
-    
+
     @staticmethod
     @njit(cache=True)
     def rigid_body_rigid_body_2D_rotational_spring_damper(
@@ -515,7 +538,7 @@ class MeshRigidBodyMeshRigidBodyHingeJoint(MeshRigidBodyMeshRigidBodyFreeJoint):
         system_one_external_torques,
         system_two_external_torques,
         kt,
-        ):
+    ):
         for c in range(len(index_two)):
             # current tangent direction of the `index_two` element of system two
             system_two_tangent = system_two_director_collection[2, :, index_two[c]]
@@ -535,6 +558,7 @@ class MeshRigidBodyMeshRigidBodyHingeJoint(MeshRigidBodyMeshRigidBodyFreeJoint):
             system_two_external_torques[..., index_two[c]] += (
                 system_two_director_collection[..., index_two[c]] @ torque
             )
+
 
 class MeshRigidBodyMeshRigidBodyFixedJoint(MeshRigidBodyMeshRigidBodyFreeJoint):
     """
@@ -580,7 +604,7 @@ class MeshRigidBodyMeshRigidBodyFixedJoint(MeshRigidBodyMeshRigidBodyFreeJoint):
         direction_to_point_from_center_2,
         kt,
         nut=0.0,
-        rest_rotation_matrix=None
+        rest_rotation_matrix=None,
     ):
         """
 
@@ -610,13 +634,14 @@ class MeshRigidBodyMeshRigidBodyFixedJoint(MeshRigidBodyMeshRigidBodyFreeJoint):
 
 
         """
-        super().__init__(k,
-                         nu,
-                         distance_to_point_from_center_1,
-                         direction_to_point_from_center_1,
-                         distance_to_point_from_center_2,
-                         direction_to_point_from_center_2,
-                         )
+        super().__init__(
+            k,
+            nu,
+            distance_to_point_from_center_1,
+            direction_to_point_from_center_1,
+            distance_to_point_from_center_2,
+            direction_to_point_from_center_2,
+        )
         self.kt = kt
         self.nut = nut
 
@@ -627,37 +652,29 @@ class MeshRigidBodyMeshRigidBodyFixedJoint(MeshRigidBodyMeshRigidBodyFreeJoint):
 
     # Apply force is same as free joint
     def apply_forces(
-        self,
-        system_one: SystemType,
-        index_one,
-        system_two: SystemType,
-        index_two,
+        self, system_one: SystemType, index_one, system_two: SystemType, index_two, time
     ):
-        return super().apply_forces(system_one, index_one, system_two, index_two)
-    
+        return super().apply_forces(system_one, index_one, system_two, index_two, time)
+
     def apply_torques(
-        self,
-        system_one: SystemType,
-        index_one,
-        system_two: SystemType,
-        index_two,
+        self, system_one: SystemType, index_one, system_two: SystemType, index_two, time
     ):
         index_one = np.array([index_one])
         index_two = np.array([index_two])
         self.rigid_body_rigid_body_rotational_spring_damper(
-        self.rest_rotation_matrix,
-        system_one.director_collection,
-        system_two.director_collection,
-        system_one.omega_collection,
-        system_two.omega_collection,
-        index_one,
-        index_two,
-        system_one.external_torques,
-        system_two.external_torques,
-        self.kt,
-        self.nut,
+            self.rest_rotation_matrix,
+            system_one.director_collection,
+            system_two.director_collection,
+            system_one.omega_collection,
+            system_two.omega_collection,
+            index_one,
+            index_two,
+            system_one.external_torques,
+            system_two.external_torques,
+            self.kt,
+            self.nut,
         )
-    
+
     @staticmethod
     @njit(cache=True)
     def rigid_body_rigid_body_rotational_spring_damper(
@@ -672,7 +689,7 @@ class MeshRigidBodyMeshRigidBodyFixedJoint(MeshRigidBodyMeshRigidBodyFreeJoint):
         system_two_external_torques,
         kt,
         nut,
-        ):
+    ):
         for c in range(len(index_two)):
             # collect directors of systems one and two
             # note that systems can be either rods or rigid bodies
@@ -696,9 +713,9 @@ class MeshRigidBodyMeshRigidBodyFixedJoint(MeshRigidBodyMeshRigidBodyFreeJoint):
             #
             # implementation using custom _inv_rotate compiled with numba
             # rotation vector between identity matrix and C_22*
-            matrix_array = np.zeros((3,3,2))
-            matrix_array[:,:,0] = np.eye(3)
-            matrix_array[:,:,1] = dev_rot.T
+            matrix_array = np.zeros((3, 3, 2))
+            matrix_array[:, :, 0] = np.eye(3)
+            matrix_array[:, :, 1] = dev_rot.T
             rot_vec = _inv_rotate(matrix_array).reshape((3,))
 
             # rotate rotation vector into inertial frame
@@ -715,5 +732,9 @@ class MeshRigidBodyMeshRigidBodyFixedJoint(MeshRigidBodyMeshRigidBodyFreeJoint):
             torque = kt * rot_vec_inertial_frame - nut * dev_omega
 
             # The opposite torques will be applied to system one and two after rotating the torques into the local frame
-            system_one_external_torques[..., index_one[c]] -= system_one_director @ torque
-            system_two_external_torques[..., index_two[c]] += system_two_director @ torque
+            system_one_external_torques[..., index_one[c]] -= (
+                system_one_director @ torque
+            )
+            system_two_external_torques[..., index_two[c]] += (
+                system_two_director @ torque
+            )
