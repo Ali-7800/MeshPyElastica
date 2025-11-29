@@ -1,6 +1,8 @@
 from mesh_pyelastica.mesh_connection import (
     RodMeshRigidBodyFreeJoint,
     MeshRigidBodyMeshRigidBodyFreeJoint,
+    MeshRigidBodyMeshRigidBodyHingeJoint,
+    MeshRigidBodyMeshRigidBodyFixedJoint,
 )
 from mesh_pyelastica.mesh_surface import (
     MeshSurface,
@@ -10,14 +12,28 @@ from mesh_pyelastica.mesh_surface import (
 from mesh_pyelastica.mesh_rigid_body import (
     MeshRigidBody,
 )
-from mesh_pyelastica.mesh_surface_contact import (
+from mesh_pyelastica.rod_mesh_surface_contact import (
     RodMeshSurfaceContactGridMethod,
     RodMeshSurfaceContactGridMethodWithAnisotropicFriction,
 )
-from mesh_pyelastica.mesh_rigid_body_contact import (
-    RigidBodyRigidBody2DHingeContact
+from mesh_pyelastica.mesh_rigid_body_surface_contact import (
+    MeshRigidBodyPlaneContact,
 )
-from mesh_pyelastica.mesh_surface_contact_utils import (
+from mesh_pyelastica.rod_mesh_rigid_body_contact import (
+    RodMeshRigidBodyContact,
+    RodMeshRigidBodySubsetContact,
+)
+from mesh_pyelastica.mesh_rigid_body_rigid_body_contact import (
+    RigidBodyRigidBody2DHingeContact,
+    RigidBodyRigidBody3DHingeContact,
+    MeshRigidBodyMeshRigidBodyPlaneContact,
+)
+from mesh_pyelastica.rod_rigid_body_hole_contact import (
+    RodMeshRigidBodyCircularHoleContact,
+    RodMeshRigidBodyCircularPathHoleContact,
+    RodMeshRigidBodyQuadralateralHoleContact,
+)
+from mesh_pyelastica.mesh_contact_utils import (
     compute_grid_size,
 )
 from mesh_pyelastica.mesh_initializer import (
@@ -30,5 +46,10 @@ from mesh_pyelastica.mesh_surface_integrator import (
 )
 from mesh_pyelastica.mesh_forcing import (
     MeshRigidBodyPointSpring,
+    MeshRigidBodyPointForce,
+    MeshRigidBodyRelativePointForce,
 )
-from mesh_pyelastica.mesh_callback import MeshRigidBodyCallBack
+from mesh_pyelastica.mesh_callback import (
+    MeshRigidBodyCallBack,
+    MeshRigidBodySubsetCallBack,
+)
