@@ -126,7 +126,7 @@ class MeshRigidBodyPointForce(NoForces):
         """
         try:
             self.block_size = force.shape[1]
-        except TypeError:
+        except IndexError:
             self.block_size = 1
         if self.block_size == 1:
             self.distance_to_point_from_center = [distance_to_point_from_center]
@@ -210,7 +210,7 @@ class MeshRigidBodyRelativePointForce(NoForces):
         """
         try:
             self.block_size = force.shape[1]
-        except TypeError:
+        except IndexError:
             self.block_size = 1
         if self.block_size == 1:
             self.distance_to_point_from_center = [distance_to_point_from_center]
