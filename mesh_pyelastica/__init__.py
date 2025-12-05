@@ -22,6 +22,7 @@ from mesh_pyelastica.mesh_rigid_body_surface_contact import (
 from mesh_pyelastica.rod_mesh_rigid_body_contact import (
     RodMeshRigidBodyContact,
     RodMeshRigidBodySubsetContact,
+    RodMeshRigidBodyPlaneContact,
 )
 from mesh_pyelastica.mesh_rigid_body_rigid_body_contact import (
     RigidBodyRigidBody2DHingeContact,
