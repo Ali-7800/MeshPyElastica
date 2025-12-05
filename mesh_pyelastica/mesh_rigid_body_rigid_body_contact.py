@@ -1,5 +1,5 @@
 from elastica.contact_forces import NoContact
-from elastica.typing import SurfaceType, SystemType
+from elastica.typing import SystemType
 from typing import Type
 from numba import njit
 import numpy as np
