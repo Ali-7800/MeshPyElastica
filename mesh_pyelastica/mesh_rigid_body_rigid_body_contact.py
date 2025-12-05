@@ -376,16 +376,16 @@ class MeshRigidBodyMeshRigidBodyPlaneContact(NoContact):
     def apply_contact(
         self,
         system_one: SystemType,
-        system_two: SurfaceType,
+        system_two: SystemType,
         time: np.float64 = np.float64(0.0),
     ) -> None:
         """
-        Apply contact forces and torques between a rod and a rigid body.
+        Apply contact forces and torques between a rigid body and a rigid body.
 
         Parameters
         ----------
-        system_one: RodType
-            Rod object.
+        system_one: SystemType
+            Rigid body object.
         system_two: SystemType
             Rigid body object.
 
