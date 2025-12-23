@@ -2,11 +2,12 @@ import numpy as np
 import os
 from elastica import *
 from mesh_pyelastica import (
-    MeshFromFile,
+    Mesh,
     MeshRigidBodyCallBack,
     MeshRigidBody,
     RodMeshRigidBodyPlaneContact,
 )
+import pyvista as pv
 from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
 
 
@@ -36,11 +37,10 @@ class RodCallBack(CallBackBaseClass):
 
 if __name__ == "__main__":
     contact_sim = RodMeshRigidBodyPlaneContactCase()
-    # import cube mesh
-
+    # create cube mesh
     direction = np.array([0.0, 0.0, 1.0])
     normal = np.array([0.0, 1.0, 0.0])
-    cube_mesh = MeshFromFile(filepath=r"cube.stl", invert_normals=True)
+    cube_mesh = Mesh(pv.Box(), invert_normals=True)
     cube_mesh.translate(-normal - cube_mesh.center)
 
     final_time = 10

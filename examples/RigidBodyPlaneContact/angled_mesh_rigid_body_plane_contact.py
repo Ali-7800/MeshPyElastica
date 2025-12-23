@@ -1,8 +1,9 @@
 import numpy as np
 import os
 from elastica import *
+import pyvista as pv
 from mesh_pyelastica import (
-    MeshFromFile,
+    Mesh,
     MeshRigidBodyCallBack,
     MeshRigidBody,
     MeshRigidBodyPlaneContact,
@@ -16,8 +17,8 @@ class PlaneContactCase(BaseSystemCollection, Contact, Forcing, CallBacks, Dampin
 
 if __name__ == "__main__":
     contact_sim = PlaneContactCase()
-    # import cube mesh
-    mesh = MeshFromFile(filepath=r"cube.stl", invert_normals=True)
+    # create cube mesh
+    mesh = Mesh(pv.Box(), invert_normals=True)
     mesh.translate(-mesh.center)
     mesh.rotate(np.array([1.0, 1.0, 2.0]) / np.sqrt(6), 60)
 

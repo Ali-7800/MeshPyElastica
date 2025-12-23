@@ -1,8 +1,9 @@
 import numpy as np
 import os
 from elastica import *
+import pyvista as pv
 from mesh_pyelastica import (
-    MeshFromFile,
+    Mesh,
     MeshRigidBodyCallBack,
     RodMeshRigidBodyFreeJoint,
     MeshRigidBody,
@@ -17,8 +18,8 @@ class RotationCase(BaseSystemCollection, Connections, Forcing, CallBacks, Dampin
 
 if __name__ == "__main__":
     rotation_sim = RotationCase()
-    # import cube mesh
-    mesh = MeshFromFile(filepath=r"cube.stl", invert_normals=True)
+    # create cube mesh
+    mesh = Mesh(pv.Box(), invert_normals=True)
     mesh.rescale([1, 1, 3])  # rescale to make it rectangular
 
     final_time = 10
