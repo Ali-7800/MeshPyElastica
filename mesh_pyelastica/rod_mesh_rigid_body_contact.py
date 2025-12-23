@@ -341,6 +341,8 @@ class RodMeshRigidBodyPlaneContact(NoContact):
         self.surface_tol = surface_tol
         self.velocity_damping_coefficient = velocity_damping_coefficient
         self.friction_coefficient = friction_coefficient
+        assert abs(np.linalg.norm(plane_normal_lagrangian) - 1) < 1e-6
+        assert abs(np.linalg.norm(direction_to_plane_center) - 1) < 1e-6
         self.direction_to_plane_center = direction_to_plane_center.reshape((3, 1))
         self.distance_to_plane_center = distance_to_plane_center
         self.plane_normal_lagrangian = plane_normal_lagrangian
@@ -454,11 +456,11 @@ class RodMeshRigidBodyPlaneContact(NoContact):
             distance_to_plane_center * rigid_body_director @ direction_to_plane_center
         )
         plane_origin = rigid_body_position + vector_to_plane_origin
-
         # Elastic force response due to penetration
         element_position = _node_to_element_position(rod_position_collection)
+        element_position_to_plane_center = element_position - plane_origin
         distance_from_plane = _batch_product_i_ik_to_k(
-            plane_normal, (element_position - plane_origin)
+            plane_normal, element_position_to_plane_center
         )
         plane_penetration = np.minimum(distance_from_plane - rod_radius, 0.0)
         elastic_force = -k * _batch_product_i_k_to_ik(plane_normal, plane_penetration)
@@ -526,7 +528,7 @@ class RodMeshRigidBodyPlaneContact(NoContact):
         plane_response_force_total[..., no_contact_point_idx] = 0.0
 
         rod_element_positions_projected_on_plane = (
-            element_position
+            element_position_to_plane_center
             - _batch_product_i_k_to_ik(plane_normal, distance_from_plane)
         )
         distances_in_width_direction = np.abs(
