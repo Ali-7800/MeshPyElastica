@@ -74,7 +74,7 @@ class Mesh:
         - This method rotates the mesh by a given angle about a given axis.
     """
 
-    def __init__(self,mesh, invert_normals=False) -> None:
+    def __init__(self, mesh, invert_normals=False) -> None:
         self.mesh = mesh  # empty mesh
         self.invert_normals = invert_normals
         self.orientation_cube = pv.Cube()
@@ -367,7 +367,7 @@ class MeshFromFile(Mesh):
     """
 
     def __init__(self, filepath: str, invert_normals=False) -> None:
-        super().__init__(pv.read(filepath),invert_normals)
+        super().__init__(pv.read(filepath), invert_normals)
 
 
 class Mesh2DFromPoints(Mesh):
@@ -387,4 +387,4 @@ class Mesh2DFromPoints(Mesh):
 
     def __init__(self, points: np.ndarray, invert_normals=False) -> None:
         cloud = pv.PolyData(points)
-        super().__init__(cloud.delaunay_2d(),invert_normals)
+        super().__init__(cloud.delaunay_2d(), invert_normals)
