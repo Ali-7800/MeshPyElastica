@@ -1,5 +1,6 @@
 from elastica.contact_forces import NoContact
 from elastica.typing import SystemType
+from elastica.rigidbody.rigid_body import RigidBodyBase
 from typing import Type
 from numba import njit
 import numpy as np
@@ -7,6 +8,8 @@ from mesh_pyelastica.mesh_rigid_body import MeshRigidBody
 from numpy.typing import NDArray
 from elastica._linalg import (
     _batch_cross,
+    _batch_norm,
+    _batch_dot,
     _batch_product_k_ik_to_ik,
     _batch_product_i_ik_to_k,
     _batch_product_i_k_to_ik,
@@ -573,6 +576,255 @@ class MeshRigidBodyMeshRigidBodyPlaneContact(NoContact):
         system_one_external_torques[..., 0] += system_one_director @ np.sum(
             _batch_cross(
                 vertex_positions - system_one_position, plane_response_force_total
+            ),
+            axis=1,
+        )
+
+
+class MeshRigidBodyCylindericalSurfaceContact(NoContact):
+    """
+    This class is for applying contact forces between a mesh rigid body whose surface is defined using cylinderical coordinates and a second mesh rigid body.
+
+    Examples
+    --------
+    How to define contact between within a mesh rigid body whose surface is defined using cylinderical coordinates and a second mesh rigid body.
+
+    >>> simulator.detect_contact_between(mesh_rigid_body, mesh_rigid_body).using(
+    ...    MeshRigidBodyCylindericalSurfaceContact,
+    ...    k = 1,
+    ...    nu = 1e-2,
+    ...    surface_tol = 1e-4,
+    ...    z_axis_lagrangian = np.array([0,0,1]),
+    ...    x_axis_lagrangian = np.array([1,0,0]),
+    ...    length = 3.0,
+    ...    radius_function = lambda z,theta: 1,
+    ...    normal_function = lambda z,theta: np.cos(theta),np.sin(theta),np.zeros_like(theta),
+    ... )
+
+    """
+
+    def __init__(
+        self,
+        k: float,
+        nu: float,
+        radius_function:callable,
+        normal_function:callable,
+        z_axis_lagrangian=np.array([0, 0, 1]),
+        x_axis_lagrangian=np.array([1, 0, 0]),
+        length:float=1,
+        surface_tol: float = 1e-4,
+        velocity_damping_coefficient: float = 0.0,
+        friction_coefficient: float = 0.0,
+    ):
+        super(MeshRigidBodyCylindericalSurfaceContact, self).__init__()
+        """
+        Parameters
+        ----------
+        k : float
+            Contact spring constant.
+        nu : float
+            Contact damping constant.
+        surface_tol : float
+            Contact surface tolerace constant.
+        """
+        self.k = k
+        self.nu = nu
+        self.surface_tol = surface_tol
+        self.velocity_damping_coefficient = velocity_damping_coefficient
+        self.radius_function = radius_function
+        self.normal_function = normal_function
+        self.friction_coefficient = friction_coefficient
+        self.x_axis_lagrangian = x_axis_lagrangian
+        self.z_axis_lagrangian = z_axis_lagrangian
+        self.y_axis_lagrangian = np.cross(self.z_axis_lagrangian,self.x_axis_lagrangian)
+        self.length = length
+        assert (
+            np.dot(self.x_axis_lagrangian, self.z_axis_lagrangian) < 1e-6
+        )  # needs to be orthogonal
+
+    @property
+    def _allowed_system_one(self) -> list[Type]:
+        # Modify this list to include the allowed system types for contact
+        return [RigidBodyBase]
+
+    @property
+    def _allowed_system_two(self) -> list[Type]:
+        # Modify this list to include the allowed system types for contact
+        return [MeshRigidBody]
+
+    def apply_contact(
+        self,
+        system_one: SystemType,
+        system_two: SystemType,
+        time: np.float64 = np.float64(0.0),
+    ) -> None:
+        """
+        Apply contact forces and torques between a rigid body and a rigid body.
+
+        Parameters
+        ----------
+        system_one: SystemType
+            Rigid body object.
+        system_two: SystemType
+            Rigid body object.
+
+        """
+        self.mesh_cylinderical_surface_contact(
+            system_one.position_collection[..., 0].reshape((3, 1)),
+            system_one.director_collection[..., 0],
+            system_one.velocity_collection[..., 0].reshape((3, 1)),
+            system_one.omega_collection[..., 0],
+            system_one.external_forces,
+            system_one.external_torques,
+            system_two.position_collection[..., 0].reshape((3, 1)),
+            system_two.director_collection[..., 0],
+            system_two.velocity_collection[..., 0].reshape((3, 1)),
+            system_two.omega_collection[..., 0],
+            system_two.external_forces,
+            system_two.external_torques,
+            system_two.distance_to_vertices,
+            system_two.direction_to_vertices,
+            self.radius_function,
+            self.normal_function,
+            self.x_axis_lagrangian,
+            self.y_axis_lagrangian,
+            self.z_axis_lagrangian,
+            self.length,
+            self.surface_tol,
+            self.k,
+            self.nu,
+            self.velocity_damping_coefficient,
+            self.friction_coefficient,
+        )
+
+    @staticmethod
+    @njit(cache=True)
+    def mesh_cylinderical_surface_contact(
+        system_one_position: NDArray[np.float64],
+        system_one_director: NDArray[np.float64],
+        system_one_velocity: NDArray[np.float64],
+        system_one_omega: NDArray[np.float64],
+        system_one_external_forces: NDArray[np.float64],
+        system_one_external_torques: NDArray[np.float64],
+        system_two_position: NDArray[np.float64],
+        system_two_director: NDArray[np.float64],
+        system_two_velocity: NDArray[np.float64],
+        system_two_omega: NDArray[np.float64],
+        system_two_external_forces: NDArray[np.float64],
+        system_two_external_torques: NDArray[np.float64],
+        system_two_distance_to_vertices: NDArray[np.float64],
+        system_two_direction_to_vertices: NDArray[np.float64],
+        radius_function,
+        normal_function,
+        x_axis_lagrangian,
+        y_axis_lagrangian,
+        z_axis_lagrangian,
+        length,
+        surface_tol,
+        k,
+        nu,
+        velocity_damping_coefficient,
+        friction_coefficient,
+    ):
+        """
+        This function computes the plane force response on the element, in the
+        case of contact. Contact model given in Eqn 4.8 Gazzola et. al. RSoS 2018 paper
+        is used.
+
+        Parameters
+        ----------
+        system
+
+        Returns
+        -------
+        magnitude of the surface response
+        """
+
+        # Elastic force response due to penetration
+        vector_to_vertices = _batch_product_k_ik_to_ik(
+            system_two_distance_to_vertices,
+            system_two_director @ system_two_direction_to_vertices,
+        )  # (N,)*(3,3)*(3,N)
+        vertex_positions = system_two_position + vector_to_vertices
+        z_axis = system_one_director @ z_axis_lagrangian
+        y_axis = system_one_director @ y_axis_lagrangian
+        x_axis = system_one_director @ x_axis_lagrangian
+        vertices_to_origin = vertex_positions - system_one_position
+        z_values = _batch_product_i_ik_to_k(z_axis, vertices_to_origin)
+        z_vector = _batch_product_i_k_to_ik(z_axis,z_values)
+        radial_vector = vertices_to_origin - z_vector
+        r_values = _batch_norm(radial_vector)
+        theta_values = np.arctan2(_batch_product_i_ik_to_k(y_axis,radial_vector),_batch_product_i_ik_to_k(x_axis,radial_vector))
+        surface_r_values = radius_function(z_values,theta_values)
+        radial_distance_to_surface = r_values-surface_r_values
+        surface_penetration = np.minimum(0,radial_distance_to_surface) #if the value is negative then the vertex r value is smaller
+        normal_vector_x,normal_vector_y,normal_vector_z = normal_function(z_values,theta_values)
+        normal_vector = _batch_product_i_k_to_ik(x_axis,normal_vector_x)+_batch_product_i_k_to_ik(y_axis,normal_vector_y)+_batch_product_i_k_to_ik(z_axis,normal_vector_z)
+        normalized_radial_vector = radial_vector/r_values
+
+        elastic_force = -k * surface_penetration*normal_vector
+
+        # Damping force response due to velocity towards the surface
+        vertex_velocity = system_two_velocity + _batch_vec_oneD_vec_cross(
+            vector_to_vertices, system_two_omega
+        )  # (3,) + (3,) (3,N) v_com + omegaxr
+        surface_velocity = system_one_velocity + _batch_vec_oneD_vec_cross(z_vector+surface_r_values*normalized_radial_vector, system_one_omega)
+        interpenetration_velocity = vertex_velocity - surface_velocity
+        normal_interpenetration_velocity = _batch_dot(normal_vector, interpenetration_velocity)*normal_vector
+        damping_force = -nu * normal_interpenetration_velocity
+
+        # Compute total surface response force
+        surface_response_force_total = elastic_force + damping_force
+
+        # Compute friction
+        slip_interpenetration_velocity = (
+            interpenetration_velocity - normal_interpenetration_velocity
+        )
+        slip_interpenetration_velocity_mag = np.linalg.norm(
+            slip_interpenetration_velocity
+        )
+        slip_interpenetration_velocity_unitized = slip_interpenetration_velocity / (
+            slip_interpenetration_velocity_mag + 1e-14
+        )
+        # Compute friction force in the slip direction.
+        damping_force_in_slip_direction = (
+            velocity_damping_coefficient * slip_interpenetration_velocity_mag
+        )
+        # Compute Coulombic friction
+        coulombic_friction_force = friction_coefficient * np.linalg.norm(
+            surface_response_force_total
+        )
+        # Compare damping force in slip direction and kinetic friction and minimum is the friction force.
+        friction_force = (
+            -np.minimum(damping_force_in_slip_direction, coulombic_friction_force)
+            * slip_interpenetration_velocity_unitized
+        )
+
+        surface_response_force_total += friction_force
+
+        # Check if the vertices are in contact with surface.
+        no_contact_point_idx = np.where((radial_distance_to_surface) > surface_tol)[0]
+        # If vertex does not have any contact with surface, surface cannot apply response
+        # force on the element. Thus lets set surface response force to 0.0 for the no contact points.
+        surface_response_force_total[..., no_contact_point_idx] = 0.0
+
+        no_intersection_in_z_direction_idx = np.where(
+            (np.abs(z_values) > 0.5*length)
+        )[0]
+
+        # If vertex does not have intersect surface, surface cannot apply response
+        surface_response_force_total[..., no_intersection_in_z_direction_idx] = 0.0
+
+        # Update the external forces
+        forces_sum = np.sum(surface_response_force_total, axis=1)
+        system_two_external_forces[..., 0] += forces_sum
+        system_one_external_forces[..., 0] -= forces_sum
+        system_two_external_torques[..., 0] -= system_two_director @ np.sum(
+            _batch_cross(vector_to_vertices, surface_response_force_total), axis=1
+        )
+        system_one_external_torques[..., 0] += system_one_director @ np.sum(
+            _batch_cross(
+                vertex_positions - system_one_position, surface_response_force_total
             ),
             axis=1,
         )
