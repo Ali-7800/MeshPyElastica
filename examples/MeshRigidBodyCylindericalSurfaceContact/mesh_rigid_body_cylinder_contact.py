@@ -17,6 +17,7 @@ class MeshRigidBodyCylinderContactCase(
 ):
     pass
 
+
 # Add callback functions for plotting position of the rod later on
 class CylinderCallBack(CallBackBaseClass):
     """ """
@@ -30,13 +31,15 @@ class CylinderCallBack(CallBackBaseClass):
         if current_step % self.every == 0:
             self.callback_params["time"].append(time)
             self.callback_params["step"].append(current_step)
-            position = np.zeros((2,3))
-            tangent = system.director_collection[2,:,0]
-            position[0,:] = system.position_collection[:,0] + 0.5*system.length*tangent
-            position[1,:] = system.position_collection[:,0]  - 0.5*system.length*tangent
-            self.callback_params["position"].append(
-                position
+            position = np.zeros((2, 3))
+            tangent = system.director_collection[2, :, 0]
+            position[0, :] = (
+                system.position_collection[:, 0] + 0.5 * system.length * tangent
             )
+            position[1, :] = (
+                system.position_collection[:, 0] - 0.5 * system.length * tangent
+            )
+            self.callback_params["position"].append(position)
             self.callback_params["radius"].append(system.radius.copy())
             return
 
@@ -44,14 +47,21 @@ class CylinderCallBack(CallBackBaseClass):
 if __name__ == "__main__":
     contact_sim = MeshRigidBodyCylinderContactCase()
     x_axis = np.array([0.0, 1.0, 0.0])
-    z_axis = np.array([1.0,0.0,0.0])
+    z_axis = np.array([1.0, 0.0, 0.0])
     base_length = 2
     base_radius = 0.5
-    cylinder = Cylinder(-2 * x_axis-0.5*base_length*z_axis,direction=z_axis,normal=x_axis,base_length=base_length,base_radius=base_radius,density=1)
+    cylinder = Cylinder(
+        -2 * x_axis - 0.5 * base_length * z_axis,
+        direction=z_axis,
+        normal=x_axis,
+        base_length=base_length,
+        base_radius=base_radius,
+        density=1,
+    )
     contact_sim.append(cylinder)
     rock_mesh = MeshFromFile(filepath=r"rock.obj")
     rock_mesh.rescale(2 * np.array([1, 1, 1]) / np.max(rock_mesh.scale))
-    rock_mesh.translate(0.5*z_axis+2 * x_axis - rock_mesh.center)
+    rock_mesh.translate(0.5 * z_axis + 2 * x_axis - rock_mesh.center)
 
     final_time = 10
 
@@ -66,7 +76,6 @@ if __name__ == "__main__":
     rendering_fps = 20
     step_skip = int(1.0 / (rendering_fps * time_step))
 
-
     rock_rigid_body = MeshRigidBody(
         rock_mesh,
         center_of_mass=rock_mesh.center,
@@ -78,21 +87,23 @@ if __name__ == "__main__":
 
     # contact between cylinder and rock
     @njit(cache=True)
-    def radius_function(z,theta):
+    def radius_function(z, theta):
         return base_radius
+
     @njit(cache=True)
-    def normal_function(z,theta):
-        return np.cos(theta),np.sin(theta),np.zeros_like(theta)
+    def normal_function(z, theta):
+        return np.cos(theta), np.sin(theta), np.zeros_like(theta)
+
     contact_sim.detect_contact_between(cylinder, rock_rigid_body).using(
         MeshRigidBodyCylindericalSurfaceContact,
         k=1e3,
         nu=0,
-        surface_tol = 1e-5,
-        z_axis_lagrangian = z_axis,
-        x_axis_lagrangian = x_axis,
-        length = base_length,
-        radius_function = radius_function,
-        normal_function = normal_function,
+        surface_tol=1e-5,
+        z_axis_lagrangian=z_axis,
+        x_axis_lagrangian=x_axis,
+        length=base_length,
+        radius_function=radius_function,
+        normal_function=normal_function,
     )
 
     rock_rigid_body.velocity_collection[..., 0] = -1 * x_axis
@@ -146,7 +157,7 @@ if __name__ == "__main__":
                 def color_func(frame):
                     return [0.3, 0.3, 0.3, 0]  # grey mesh
 
-                smooth_triangle = False 
+                smooth_triangle = False
                 return texture_path, normal_path, color_func, smooth_triangle
 
         scene = PovrayScene(FPS=20, appearence=MyAppearence())

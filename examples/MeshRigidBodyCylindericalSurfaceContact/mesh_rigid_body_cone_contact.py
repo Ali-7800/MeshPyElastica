@@ -23,15 +23,26 @@ if __name__ == "__main__":
     contact_sim = MeshRigidBodyConeContactCase()
     # create cone mesh
     x_axis = np.array([0.0, 1.0, 0.0])
-    z_axis = np.array([1.0,0.0,0.0])
+    z_axis = np.array([1.0, 0.0, 0.0])
     base_length = 2
     base_radius = 0.5
-    cone_mesh = Mesh(pv.Cone(-2 * x_axis,direction=z_axis,height=base_length,radius=base_radius,resolution=64,capping=True).triangulate().subdivide(3))
-    cone_rigid_body = MeshRigidBody(cone_mesh,cone_mesh.center,np.eye(3),1,1)
+    cone_mesh = Mesh(
+        pv.Cone(
+            -2 * x_axis,
+            direction=z_axis,
+            height=base_length,
+            radius=base_radius,
+            resolution=64,
+            capping=True,
+        )
+        .triangulate()
+        .subdivide(3)
+    )
+    cone_rigid_body = MeshRigidBody(cone_mesh, cone_mesh.center, np.eye(3), 1, 1)
     contact_sim.append(cone_rigid_body)
     rock_mesh = MeshFromFile(filepath=r"rock.obj")
     rock_mesh.rescale(2 * np.array([1, 1, 1]) / np.max(rock_mesh.scale))
-    rock_mesh.translate(0.5*z_axis+2 * x_axis - rock_mesh.center)
+    rock_mesh.translate(0.5 * z_axis + 2 * x_axis - rock_mesh.center)
 
     final_time = 10
 
@@ -46,7 +57,6 @@ if __name__ == "__main__":
     rendering_fps = 20
     step_skip = int(1.0 / (rendering_fps * time_step))
 
-
     rock_rigid_body = MeshRigidBody(
         rock_mesh,
         center_of_mass=rock_mesh.center,
@@ -58,25 +68,27 @@ if __name__ == "__main__":
 
     # contact between cone and rock
     @njit(cache=True)
-    def radius_function(z,theta):
-        return base_radius*(1 - (z+0.5*base_length)/base_length)
+    def radius_function(z, theta):
+        return base_radius * (1 - (z + 0.5 * base_length) / base_length)
+
     @njit(cache=True)
-    def normal_function(z,theta):
-        x_val = base_length*np.cos(theta)
-        y_val = base_length*np.sin(theta)
-        z_val = np.zeros_like(theta)+base_radius
-        mag = np.sqrt(x_val**2+y_val**2+z_val**2)
-        return x_val/mag,y_val/mag,z_val/mag
+    def normal_function(z, theta):
+        x_val = base_length * np.cos(theta)
+        y_val = base_length * np.sin(theta)
+        z_val = np.zeros_like(theta) + base_radius
+        mag = np.sqrt(x_val**2 + y_val**2 + z_val**2)
+        return x_val / mag, y_val / mag, z_val / mag
+
     contact_sim.detect_contact_between(cone_rigid_body, rock_rigid_body).using(
         MeshRigidBodyCylindericalSurfaceContact,
         k=1e4,
         nu=0,
-        surface_tol = 1e-5,
-        z_axis_lagrangian = z_axis,
-        x_axis_lagrangian = x_axis,
-        length = base_length,
-        radius_function = radius_function,
-        normal_function = normal_function,
+        surface_tol=1e-5,
+        z_axis_lagrangian=z_axis,
+        x_axis_lagrangian=x_axis,
+        length=base_length,
+        radius_function=radius_function,
+        normal_function=normal_function,
     )
 
     rock_rigid_body.velocity_collection[..., 0] = -1 * x_axis
@@ -112,7 +124,7 @@ if __name__ == "__main__":
             "cone_rock_contact", times=np.array(rock_post_processing_dict["time"])
         )
         # add cone data
-        datafile.add_dynamic_mesh("cone",cone_mesh, cone_post_processing_dict)
+        datafile.add_dynamic_mesh("cone", cone_mesh, cone_post_processing_dict)
 
         # add rock mesh data
         datafile.add_dynamic_mesh("rock", rock_mesh, rock_post_processing_dict)
@@ -127,6 +139,7 @@ if __name__ == "__main__":
                 normal_path = None
 
                 if name == "cone":
+
                     def color_func(frame):
                         return [1, 0, 0, 0.5]  # red mesh
 
@@ -135,7 +148,7 @@ if __name__ == "__main__":
                     def color_func(frame):
                         return [0.3, 0.3, 0.3, 0]  # grey mesh
 
-                smooth_triangle = False  
+                smooth_triangle = False
                 return texture_path, normal_path, color_func, smooth_triangle
 
         scene = PovrayScene(FPS=20, appearence=MyAppearence())

@@ -8,7 +8,6 @@ from mesh_pyelastica import (
     MeshRigidBodyCylindericalSurfaceContact,
 )
 from numba import njit
-import pyvista as pv
 from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
 
 
@@ -21,16 +20,16 @@ class MeshRigidBodyStarContactCase(
 if __name__ == "__main__":
     contact_sim = MeshRigidBodyStarContactCase()
     y_axis = np.array([0.0, 1.0, 0.0])
-    x_axis = np.array([1.0,0.0,0.0])
-    z_axis = np.array([0.0,0.0,1.0])
+    x_axis = np.array([1.0, 0.0, 0.0])
+    z_axis = np.array([0.0, 0.0, 1.0])
     base_length = 2
     base_radius = 0.5
     star_mesh = MeshFromFile(filepath=r"star.stl")
-    star_rigid_body = MeshRigidBody(star_mesh,star_mesh.center,np.eye(3),1,1)
+    star_rigid_body = MeshRigidBody(star_mesh, star_mesh.center, np.eye(3), 1, 1)
     contact_sim.append(star_rigid_body)
     rock_mesh = MeshFromFile(filepath=r"rock.obj")
     rock_mesh.rescale(2 * np.array([1, 1, 1]) / np.max(rock_mesh.scale))
-    rock_mesh.translate(-0.2*x_axis+2*y_axis - rock_mesh.center)
+    rock_mesh.translate(-0.2 * x_axis + 2 * y_axis - rock_mesh.center)
 
     final_time = 10
 
@@ -45,7 +44,6 @@ if __name__ == "__main__":
     rendering_fps = 20
     step_skip = int(1.0 / (rendering_fps * time_step))
 
-
     rock_rigid_body = MeshRigidBody(
         rock_mesh,
         center_of_mass=rock_mesh.center,
@@ -57,43 +55,45 @@ if __name__ == "__main__":
 
     # contact between star and rock
     @njit(cache=True)
-    def radius_function(z,theta):
-        return np.cos(2*np.pi/5)/(np.cos((2*np.arcsin(np.cos(5*theta))+3*np.pi)/(10)))
-    
+    def radius_function(z, theta):
+        return np.cos(2 * np.pi / 5) / (
+            np.cos((2 * np.arcsin(np.cos(5 * theta)) + 3 * np.pi) / (10))
+        )
+
     @njit(cache=True)
-    def normal_function(z,theta):
-        s = np.sin(5*theta)
+    def normal_function(z, theta):
+        s = np.sin(5 * theta)
         nx = np.zeros_like(theta)
         ny = np.zeros_like(theta)
         cusp = np.where(np.abs(s) < 1e-5)[0]
-        A = 2*np.pi/5
-        B = (2*np.arcsin(np.cos(5*theta)) + 3*np.pi)/10
-        rt = np.cos(A)/np.cos(B)
-        Bp = -np.sign(np.sin(5*theta))  # branch-aware derivative
-        rpt = np.cos(A) * np.sin(B) / np.cos(B)**2 * Bp
-        tx = rpt*np.cos(theta) - rt*np.sin(theta)
-        ty = rpt*np.sin(theta) + rt*np.cos(theta)
+        A = 2 * np.pi / 5
+        B = (2 * np.arcsin(np.cos(5 * theta)) + 3 * np.pi) / 10
+        rt = np.cos(A) / np.cos(B)
+        Bp = -np.sign(np.sin(5 * theta))  # branch-aware derivative
+        rpt = np.cos(A) * np.sin(B) / np.cos(B) ** 2 * Bp
+        tx = rpt * np.cos(theta) - rt * np.sin(theta)
+        ty = rpt * np.sin(theta) + rt * np.cos(theta)
         nx = ty
         ny = -tx
         nx[cusp] = np.cos(theta[cusp])
         ny[cusp] = np.sin(theta[cusp])
         norm = np.sqrt(nx**2 + ny**2)
-        return (nx/norm, ny/norm,np.zeros_like(theta))
+        return (nx / norm, ny / norm, np.zeros_like(theta))
 
     contact_sim.detect_contact_between(star_rigid_body, rock_rigid_body).using(
         MeshRigidBodyCylindericalSurfaceContact,
         k=1e4,
         nu=1e1,
-        surface_tol = 1e-5,
-        z_axis_lagrangian = z_axis,
-        x_axis_lagrangian = x_axis,
-        length = 1,
-        radius_function = radius_function,
-        normal_function = normal_function
+        surface_tol=1e-5,
+        z_axis_lagrangian=z_axis,
+        x_axis_lagrangian=x_axis,
+        length=1,
+        radius_function=radius_function,
+        normal_function=normal_function,
     )
 
     rock_rigid_body.velocity_collection[..., 0] = -y_axis
-    star_rigid_body.omega_collection[..., 0] = 0.3*z_axis
+    star_rigid_body.omega_collection[..., 0] = 0.3 * z_axis
 
     # Add callback functions for plotting position of the mesh rigid body later on
     star_post_processing_dict = defaultdict(
@@ -126,7 +126,7 @@ if __name__ == "__main__":
             "star_rock_contact", times=np.array(rock_post_processing_dict["time"])
         )
         # add star data
-        datafile.add_dynamic_mesh("star",star_mesh, star_post_processing_dict)
+        datafile.add_dynamic_mesh("star", star_mesh, star_post_processing_dict)
 
         # add rock mesh data
         datafile.add_dynamic_mesh("rock", rock_mesh, rock_post_processing_dict)
@@ -141,6 +141,7 @@ if __name__ == "__main__":
                 normal_path = None
 
                 if name == "star":
+
                     def color_func(frame):
                         return [1, 0, 0, 0.5]  # red mesh
 
@@ -149,7 +150,7 @@ if __name__ == "__main__":
                     def color_func(frame):
                         return [0.3, 0.3, 0.3, 0]  # grey mesh
 
-                smooth_triangle = False  
+                smooth_triangle = False
                 return texture_path, normal_path, color_func, smooth_triangle
 
         scene = PovrayScene(FPS=20, appearence=MyAppearence())

@@ -607,11 +607,11 @@ class MeshRigidBodyCylindericalSurfaceContact(NoContact):
         self,
         k: float,
         nu: float,
-        radius_function:callable,
-        normal_function:callable,
+        radius_function: callable,
+        normal_function: callable,
         z_axis_lagrangian=np.array([0, 0, 1]),
         x_axis_lagrangian=np.array([1, 0, 0]),
-        length:float=1,
+        length: float = 1,
         surface_tol: float = 1e-4,
         velocity_damping_coefficient: float = 0.0,
         friction_coefficient: float = 0.0,
@@ -636,7 +636,9 @@ class MeshRigidBodyCylindericalSurfaceContact(NoContact):
         self.friction_coefficient = friction_coefficient
         self.x_axis_lagrangian = x_axis_lagrangian
         self.z_axis_lagrangian = z_axis_lagrangian
-        self.y_axis_lagrangian = np.cross(self.z_axis_lagrangian,self.x_axis_lagrangian)
+        self.y_axis_lagrangian = np.cross(
+            self.z_axis_lagrangian, self.x_axis_lagrangian
+        )
         self.length = length
         assert (
             np.dot(self.x_axis_lagrangian, self.z_axis_lagrangian) < 1e-6
@@ -751,26 +753,41 @@ class MeshRigidBodyCylindericalSurfaceContact(NoContact):
         x_axis = system_one_director @ x_axis_lagrangian
         vertices_to_origin = vertex_positions - system_one_position
         z_values = _batch_product_i_ik_to_k(z_axis, vertices_to_origin)
-        z_vector = _batch_product_i_k_to_ik(z_axis,z_values)
+        z_vector = _batch_product_i_k_to_ik(z_axis, z_values)
         radial_vector = vertices_to_origin - z_vector
         r_values = _batch_norm(radial_vector)
-        theta_values = np.arctan2(_batch_product_i_ik_to_k(y_axis,radial_vector),_batch_product_i_ik_to_k(x_axis,radial_vector))
-        surface_r_values = radius_function(z_values,theta_values)
-        radial_distance_to_surface = r_values-surface_r_values
-        surface_penetration = np.minimum(0,radial_distance_to_surface) #if the value is negative then the vertex r value is smaller
-        normal_vector_x,normal_vector_y,normal_vector_z = normal_function(z_values,theta_values)
-        normal_vector = _batch_product_i_k_to_ik(x_axis,normal_vector_x)+_batch_product_i_k_to_ik(y_axis,normal_vector_y)+_batch_product_i_k_to_ik(z_axis,normal_vector_z)
-        normalized_radial_vector = radial_vector/r_values
+        theta_values = np.arctan2(
+            _batch_product_i_ik_to_k(y_axis, radial_vector),
+            _batch_product_i_ik_to_k(x_axis, radial_vector),
+        )
+        surface_r_values = radius_function(z_values, theta_values)
+        radial_distance_to_surface = r_values - surface_r_values
+        surface_penetration = np.minimum(
+            0, radial_distance_to_surface
+        )  # if the value is negative then the vertex r value is smaller
+        normal_vector_x, normal_vector_y, normal_vector_z = normal_function(
+            z_values, theta_values
+        )
+        normal_vector = (
+            _batch_product_i_k_to_ik(x_axis, normal_vector_x)
+            + _batch_product_i_k_to_ik(y_axis, normal_vector_y)
+            + _batch_product_i_k_to_ik(z_axis, normal_vector_z)
+        )
+        normalized_radial_vector = radial_vector / r_values
 
-        elastic_force = -k * surface_penetration*normal_vector
+        elastic_force = -k * surface_penetration * normal_vector
 
         # Damping force response due to velocity towards the surface
         vertex_velocity = system_two_velocity + _batch_vec_oneD_vec_cross(
             vector_to_vertices, system_two_omega
         )  # (3,) + (3,) (3,N) v_com + omegaxr
-        surface_velocity = system_one_velocity + _batch_vec_oneD_vec_cross(z_vector+surface_r_values*normalized_radial_vector, system_one_omega)
+        surface_velocity = system_one_velocity + _batch_vec_oneD_vec_cross(
+            z_vector + surface_r_values * normalized_radial_vector, system_one_omega
+        )
         interpenetration_velocity = vertex_velocity - surface_velocity
-        normal_interpenetration_velocity = _batch_dot(normal_vector, interpenetration_velocity)*normal_vector
+        normal_interpenetration_velocity = (
+            _batch_dot(normal_vector, interpenetration_velocity) * normal_vector
+        )
         damping_force = -nu * normal_interpenetration_velocity
 
         # Compute total surface response force
@@ -809,7 +826,7 @@ class MeshRigidBodyCylindericalSurfaceContact(NoContact):
         surface_response_force_total[..., no_contact_point_idx] = 0.0
 
         no_intersection_in_z_direction_idx = np.where(
-            (np.abs(z_values) > 0.5*length)
+            (np.abs(z_values) > 0.5 * length)
         )[0]
 
         # If vertex does not have intersect surface, surface cannot apply response
