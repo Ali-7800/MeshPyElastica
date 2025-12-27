@@ -8,25 +8,368 @@ from mesh_pyelastica import (
 import numpy as np
 from numpy.testing import assert_allclose
 from sys import platform
+import pyvista as pv
 
 
 class TestMesh:
-    def test_empty_mesh_init(self):
+    def cube_mesh_init(self, invert_normals=False):
         """
-        This function tests that mesh initializes a new empty mesh.
+        This function initialized initialization using a pyvista mesh.
         """
-        mock_mesh = Mesh()
-        assert mock_mesh.mesh == None
+        mock_mesh = Mesh(pv.Cube(x_length=2, y_length=2, z_length=2), invert_normals)
+        return mock_mesh
 
     def test_mesh_invert_normals(self):
         """
         This function tests the mesh invert normals attribute.
         """
-        mock_mesh_false = Mesh()
+        mock_mesh_false = self.cube_mesh_init()
         assert mock_mesh_false.invert_normals == False
 
-        mock_mesh_true = Mesh(invert_normals=True)
+        mock_mesh_true = self.cube_mesh_init(invert_normals=True)
         assert mock_mesh_true.invert_normals == True
+
+    def test_vertices(self):
+        """
+        This functions tests the positions of the vertices generated.
+        """
+
+        """
+        Testing cube mesh using pyvista mesh.
+        """
+        mock_mesh = self.cube_mesh_init()
+        calculated_vertices = np.array(
+            [
+                [-1.0, -1.0, -1.0, -1.0, 1.0, 1.0, 1.0, 1.0],
+                [-1.0, -1.0, 1.0, 1.0, -1.0, 1.0, 1.0, -1.0],
+                [-1.0, 1.0, 1.0, -1.0, -1.0, -1.0, 1.0, 1.0],
+            ]
+        )
+        assert_allclose(calculated_vertices, mock_mesh.vertices)
+
+    def test_mesh_faces(self):
+        """
+        This functions tests the geometry of faces generated.
+        """
+
+        """
+        Testing cube mesh using pyvista mesh.
+        """
+        mock_mesh = self.cube_mesh_init()
+        calculated_faces = np.array(
+            [
+                [
+                    [
+                        -1,
+                        -1,
+                        1,
+                        1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                    ],
+                    [
+                        -1,
+                        -1,
+                        1,
+                        1,
+                        1,
+                        1,
+                        -1,
+                        1,
+                        -1,
+                        1,
+                        1,
+                        1,
+                    ],
+                    [
+                        -1,
+                        -1,
+                        1,
+                        1,
+                        1,
+                        -1,
+                        1,
+                        1,
+                        1,
+                        1,
+                        1,
+                        -1,
+                    ],
+                ],
+                [
+                    [
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        1,
+                        1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                    ],
+                    [
+                        -1,
+                        1,
+                        1,
+                        1,
+                        -1,
+                        -1,
+                        1,
+                        1,
+                        1,
+                        1,
+                        -1,
+                        1,
+                    ],
+                    [
+                        1,
+                        1,
+                        1,
+                        -1,
+                        -1,
+                        -1,
+                        1,
+                        1,
+                        1,
+                        -1,
+                        1,
+                        1,
+                    ],
+                ],
+                [
+                    [
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        -1,
+                        1,
+                        1,
+                    ],
+                    [
+                        1,
+                        1,
+                        -1,
+                        1,
+                        -1,
+                        1,
+                        1,
+                        1,
+                        -1,
+                        -1,
+                        1,
+                        1,
+                    ],
+                    [
+                        1,
+                        -1,
+                        1,
+                        1,
+                        1,
+                        1,
+                        1,
+                        -1,
+                        -1,
+                        -1,
+                        1,
+                        1,
+                    ],
+                ],
+            ],
+        )
+        assert_allclose(mock_mesh.faces, calculated_faces)
+
+    def test_mesh_face_indices(self):
+        """
+        This functions tests the indices of the vertices that comprise each face.
+        """
+        """
+        Testing cube mesh using pyvista mesh.
+        """
+        mock_mesh = self.cube_mesh_init()
+        calculated_face_indices = np.array(
+            [
+                [0, 1, 2],
+                [0, 2, 3],
+                [4, 5, 6],
+                [4, 6, 7],
+                [0, 4, 7],
+                [0, 7, 1],
+                [3, 2, 6],
+                [3, 6, 5],
+                [0, 3, 5],
+                [0, 5, 4],
+                [1, 7, 6],
+                [1, 6, 2],
+            ]
+        )
+        assert_allclose(mock_mesh.face_indices, calculated_face_indices)
+
+    def test_face_normals(self):
+        """
+        This functions tests the face normals of the cube mesh.
+        """
+
+        """
+        Testing cube mesh using pyvista mesh.
+        """
+        mock_mesh = self.cube_mesh_init()
+        calculated_face_normals = np.array(
+            [
+                [
+                    -1,
+                    -1,
+                    1,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                ],
+                [
+                    0,
+                    0,
+                    0,
+                    0,
+                    -1,
+                    -1,
+                    1,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                ],
+                [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    -1,
+                    -1,
+                    1,
+                    1,
+                ],
+            ]
+        )
+        assert_allclose(mock_mesh.face_normals, calculated_face_normals)
+        mock_mesh = self.cube_mesh_init(invert_normals=True)
+        assert_allclose(mock_mesh.face_normals, -calculated_face_normals)
+
+    def test_face_centers(self):
+        """
+        This functions tests the face centers of the cube mesh.
+        """
+
+        """
+        Testing cube mesh using pyvista mesh.
+        """
+        mock_mesh = self.cube_mesh_init()
+        calculated_face_centers = np.array(
+            [
+                [
+                    -1.0,
+                    -1.0,
+                    1.0,
+                    1.0,
+                    0.33333333,
+                    -0.33333333,
+                    -0.33333333,
+                    0.33333333,
+                    -0.33333333,
+                    0.33333333,
+                    0.33333333,
+                    -0.33333333,
+                ],
+                [
+                    -0.33333333,
+                    0.33333333,
+                    0.33333333,
+                    -0.33333333,
+                    -1.0,
+                    -1.0,
+                    1.0,
+                    1.0,
+                    0.33333333,
+                    -0.33333333,
+                    -0.33333333,
+                    0.33333333,
+                ],
+                [
+                    0.33333333,
+                    -0.33333333,
+                    -0.33333333,
+                    0.33333333,
+                    -0.33333333,
+                    0.33333333,
+                    0.33333333,
+                    -0.33333333,
+                    -1.0,
+                    -1.0,
+                    1.0,
+                    1.0,
+                ],
+            ]
+        )
+        assert_allclose(mock_mesh.face_centers, calculated_face_centers, atol=1e-6)
+
+    def test_mesh_scale(self):
+        """
+        This functions tests the scaling of the cube mesh.
+        """
+        mock_mesh = self.cube_mesh_init()
+        """
+        The scale of the cube mesh is 2 in all directions because
+        its a uniform cube with side 2 situated at origin.
+        """
+        calculated_mesh_scale = np.array([2, 2, 2])
+        assert_allclose(mock_mesh.scale, calculated_mesh_scale)
+
+    def test_mesh_center(self):
+        """
+        This functions tests the center of the cube mesh.
+        """
+        mock_mesh = self.cube_mesh_init()
+        """
+        The cube is situated at the origin.
+        """
+        calculated_mesh_center = np.array([0, 0, 0])
+        assert_allclose(mock_mesh.center, calculated_mesh_center)
+
+    def test_mesh_orientation(self):
+        """
+        This functions tests the orientation of the cube mesh.
+        """
+        mock_mesh = self.cube_mesh_init()
+        """
+        The cube is situated at the origin and the initial orientation is upright
+        in the general 3-D cartesian plane.
+        """
+        calculated_mesh_orientation = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1]])
+        assert_allclose(mock_mesh.orientation, calculated_mesh_orientation)
 
 
 class TestMesh2DFromPoints:
