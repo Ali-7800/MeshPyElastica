@@ -6,8 +6,6 @@ from mesh_pyelastica.mesh_connection import (
 )
 from mesh_pyelastica.mesh_surface import (
     MeshSurface,
-    create_surface_grid_2D,
-    create_surface_grid_3D,
 )
 from mesh_pyelastica.mesh_rigid_body import (
     MeshRigidBody,
