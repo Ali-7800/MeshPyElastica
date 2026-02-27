@@ -168,7 +168,6 @@ class TubeSystem(SurfaceBase):
         self.mesh = Mesh(pv_mesh)
 
 
-    # self.normal = np.array([1.0, 0.0, 0.0], dtype=np.float64)
     # only need normal and origin so surface class will work (?)
     @staticmethod
     def generate_mesh(
