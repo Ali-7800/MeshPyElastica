@@ -166,7 +166,6 @@ class TubeSystem(SurfaceBase):
         connectivity = np.array(connectivity_list, dtype=np.int_).reshape(-1, 2)
         pv_mesh = self.generate_mesh(self.vertices, self.radii, connectivity)
         self.mesh = Mesh(pv_mesh)
-        # self.open_ends = bool(open_ends)
 
         # self.origin = self.vertices.mean(axis=0).reshape(3, 1)
 
