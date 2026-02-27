@@ -167,7 +167,6 @@ class TubeSystem(SurfaceBase):
         pv_mesh = self.generate_mesh(self.vertices, self.radii, connectivity)
         self.mesh = Mesh(pv_mesh)
 
-        # self.origin = self.vertices.mean(axis=0).reshape(3, 1)
 
     # self.normal = np.array([1.0, 0.0, 0.0], dtype=np.float64)
     # only need normal and origin so surface class will work (?)
