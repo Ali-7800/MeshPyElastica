@@ -2,46 +2,25 @@ import numpy as np
 import os
 from elastica import *
 from mesh_pyelastica import (
-    Mesh,
-    MeshRigidBodyCallBack,
-    MeshRigidBody,
-    RodMeshRigidBodyPlaneContact,
+    SDF,
+    GeneralRigidBody,
+    RodGeneralRigidBodyContact,
 )
 import pyvista as pv
-from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
+from svt import PovraySceneDataFile, PovrayScene
+from post_processing import RodCallBack,RigidBodyCallBack,ContactAppearence
 
-
-class RodMeshRigidBodyPlaneContactCase(
+class RodCubeContactCase(
     BaseSystemCollection, Contact, Constraints, CallBacks, Damping
 ):
     pass
 
 
-# Add callback functions for plotting position of the rod later on
-class RodCallBack(CallBackBaseClass):
-    """ """
-
-    def __init__(self, step_skip: int, callback_params: dict):
-        CallBackBaseClass.__init__(self)
-        self.every = step_skip
-        self.callback_params = callback_params
-
-    def make_callback(self, system, time, current_step: int):
-        if current_step % self.every == 0:
-            self.callback_params["time"].append(time)
-            self.callback_params["step"].append(current_step)
-            self.callback_params["position"].append(system.position_collection.copy())
-            self.callback_params["radius"].append(system.radius.copy())
-            return
-
-
 if __name__ == "__main__":
-    contact_sim = RodMeshRigidBodyPlaneContactCase()
+    contact_sim = RodCubeContactCase()
     # create cube mesh
     direction = np.array([0.0, 0.0, 1.0])
     normal = np.array([0.0, 1.0, 0.0])
-    cube_mesh = Mesh(pv.Box(), invert_normals=True)
-    cube_mesh.translate(-2 * normal - cube_mesh.center)
 
     final_time = 10
     base_length = 4
@@ -88,39 +67,29 @@ if __name__ == "__main__":
         time_step=dt,
     )
 
-    # create mesh rigid body
-    cube_rigid_body = MeshRigidBody(
-        cube_mesh,
-        center_of_mass=cube_mesh.center,
-        mass_second_moment_of_inertia=16e1 * np.eye(3),
-        density=1e1,
-        volume=8,
-    )
-    contact_sim.append(cube_rigid_body)
+    #Create cube
+    cube = GeneralRigidBody(position = -2 * normal,
+                            director=np.array([[1,0,0],[0,np.sqrt(2)/2,-np.sqrt(2)/2],[0,np.sqrt(2)/2,np.sqrt(2)/2]]),
+                            density=1e1,
+                            mesh=pv.Box(),
+                            SDF=SDF.Box(1,1,1))
+    contact_sim.append(cube)
 
-    # connect mesh rigid body and rod
-    contact_sim.detect_contact_between(rod, cube_rigid_body).using(
-        RodMeshRigidBodyPlaneContact,
+    #Detect contact between cube and rod
+    contact_sim.detect_contact_between(rod, cube).using(
+        RodGeneralRigidBodyContact,
         k=1e3,
         nu=1e1,
-        direction_to_plane_center=normal,
-        distance_to_plane_center=1,
-        plane_normal_lagrangian=normal,
-        plane_width_direction=direction,
-        plane_width=1,
-        plane_length_direction=np.array([1.0, 0.0, 0.0]),
-        plane_length=1,
-        max_penetration_depth=1e-1,
     )
 
-    cube_rigid_body.velocity_collection[..., 0] = normal
+    cube.velocity_collection[..., 0] = normal
 
-    # Add callback functions for plotting position of the mesh rigid body later on
+    # Add callback functions for plotting position of the cube later on
     cube_post_processing_dict = defaultdict(
         list
     )  # list which collected data will be append
-    contact_sim.collect_diagnostics(cube_rigid_body).using(
-        MeshRigidBodyCallBack,
+    contact_sim.collect_diagnostics(cube).using(
+        RigidBodyCallBack,
         step_skip=step_skip,
         callback_params=cube_post_processing_dict,
     )
@@ -148,24 +117,10 @@ if __name__ == "__main__":
         # add rod data
         datafile.add_rod_group("rod", [rod_post_processing_dict])
         # add cube mesh data
-        datafile.add_dynamic_mesh("cube", cube_mesh, cube_post_processing_dict)
+        datafile.add_dynamic_mesh("cube", cube, cube_post_processing_dict)
 
         # create new scene
-        class CubeAppearence(DefaultAppearence):
-            def __init__(self) -> None:
-                DefaultAppearence.__init__(self)
-
-            def dynamic_mesh(self, name):
-                texture_path = None
-                normal_path = None
-
-                def color_func(frame):
-                    return [1, 0, 0, 0.5]  # red mesh
-
-                smooth_triangle = False  # no smooth triangle since cube shape
-                return texture_path, normal_path, color_func, smooth_triangle
-
-        scene = PovrayScene(FPS=20, appearence=CubeAppearence())
+        scene = PovrayScene(FPS=20, appearence=ContactAppearence())
 
         # Add camera
         location = [30, 0, 0]
