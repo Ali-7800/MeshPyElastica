@@ -1,5 +1,6 @@
 from numba import njit
 import numpy as np
+from numpy.typing import NDArray
 from elastica.contact_utils import (
     _node_to_element_velocity,
     _elements_to_nodes_inplace,
@@ -9,114 +10,14 @@ from elastica._linalg import (
     _batch_dot,
     _batch_norm,
     _batch_product_k_ik_to_ik,
+    _batch_product_i_ik_to_k,
+    _batch_product_i_k_to_ik,
 )
-from mesh_pyelastica.mesh_surface_integrator import BoundaryError
-
-
-def compute_grid_size(rod):
-    return np.sqrt((2 * max(rod.radius)) ** 2 + (max(rod.rest_lengths)) ** 2)
-
-
-def _find_faces_from_2D_grid(
-    surface_grid,
-    x_min,
-    y_min,
-    z_min,
-    grid_size,
-    position_collection,
-    exit_boundary_condition,
-):
-
-    element_position = _node_to_element_position(position_collection)
-    n_element = element_position.shape[-1]
-    position_idx_array = np.empty((0))
-    face_idx_array = np.empty((0))
-    grid_position = np.round(
-        (element_position[0:2, :] - np.array([x_min, y_min]).reshape((2, 1)))
-        / grid_size
-    )
-    # here we take the element position subtract the grid left most lower corner position (to get distance from that point)
-    # The distance divided by the grid size converts the distance to units of grid size.
-    # Rounding gives us the nearest corner to that element center position
-    # Since any grid square can contain at most one element any element will have to lie within the four squares around the corner we found above.
-
-    # find face neighborhood of each element position
-    for i in range(n_element):
-        try:
-            face_idx_element_no_duplicates = surface_grid[
-                (int(grid_position[0, i]), int(grid_position[1, i]))
-            ]
-        except KeyError:
-            face_idx_element_no_duplicates = np.empty((0))
-            if (exit_boundary_condition) and (face_idx_element_no_duplicates.size == 0):
-                raise BoundaryError(
-                    "Rod outside surface grid boundary"
-                )  # a rod element is within four grid squares with no faces
-
-        face_idx_array = np.concatenate(
-            (face_idx_array, face_idx_element_no_duplicates)
-        )
-        n_contacts = face_idx_element_no_duplicates.shape[0]
-        position_idx_array = np.concatenate(
-            (position_idx_array, i * np.ones((n_contacts,)))
-        )
-
-    position_idx_array = position_idx_array.astype(int)
-    face_idx_array = face_idx_array.astype(int)
-    return position_idx_array, face_idx_array, element_position
-
-
-def _find_faces_from_3D_grid(
-    surface_grid,
-    x_min,
-    y_min,
-    z_min,
-    grid_size,
-    position_collection,
-    exit_boundary_condition,
-):
-    """
-    here we take the element position subtract the grid left most lower corner position (to get distance from that point)
-    The distance divided by the grid size converts the distance to units of grid size.
-    Rounding gives us the nearest corner to that element center position
-    Since any grid square can contain at most one element any element will have to lie within the 8 cubes around the corner we found above.
-    """
-    element_position = _node_to_element_position(position_collection)
-    n_element = element_position.shape[-1]
-    position_idx_array = np.empty((0))
-    face_idx_array = np.empty((0))
-    grid_position = np.round(
-        (element_position - np.array([x_min, y_min, z_min]).reshape((3, 1))) / grid_size
-    )
-
-    # find face neighborhood of each element position
-    for i in range(n_element):
-        try:
-            face_idx_element_no_duplicates = surface_grid[
-                (
-                    int(grid_position[0, i]),
-                    int(grid_position[1, i]),
-                    int(grid_position[2, i]),
-                )
-            ]
-        except KeyError:
-            face_idx_element_no_duplicates = np.empty((0))
-            if (exit_boundary_condition) and (face_idx_element_no_duplicates.size == 0):
-                raise BoundaryError(
-                    "Rod outside surface grid boundary"
-                )  # a rod element is within eight grid cubes with no faces
-
-        face_idx_array = np.concatenate(
-            (face_idx_array, face_idx_element_no_duplicates)
-        )
-        n_contacts = face_idx_element_no_duplicates.shape[0]
-        position_idx_array = np.concatenate(
-            (position_idx_array, i * np.ones((n_contacts,)))
-        )
-
-    position_idx_array = position_idx_array.astype(int)
-    face_idx_array = face_idx_array.astype(int)
-    return position_idx_array, face_idx_array, element_position
+from mesh_pyelastica.grid_integrator import BoundaryError
+from functools import partial
+from elastica.typing import RodType
+from mesh_pyelastica.general_surface import GeneralSurface
+import dill
 
 
 @njit(cache=True)
@@ -254,56 +155,17 @@ def _batch_cylinder_triangle_intersection_check(
     """
 
 
-# def _find_face_neighborhood(faces_centers,position_collection,neighborhood_size):
-#     """
-#     Finds indices of faces with centers within a sphere of neighborhood_size around each element_position
-#     Parameters
-#     ----------
-#     faces_centers
-#     element_centers
-#     center_of_mass
-
-#     Returns
-#     -------
-#     neighborhood_idx
-
-#     Notes
-#     -----
-#     Not benchmarked
-
-#     """
-#     element_position = _node_to_element_position(position_collection)
-#     n_element = element_position.shape[-1]
-#     position_idx_array = np.empty((0))
-#     face_idx_array = np.empty((0))
-
-#     # find face neighborhood of each element position
-#     for i in range(n_element):
-#         deltas =  faces_centers - np.array([element_position[0,i],element_position[1,i],element_position[2,i]]).reshape((3,1))
-#         distances = _batch_norm(deltas[:,:])
-#         face_idx_element = np.where(distances<neighborhood_size)[0]
-#         face_idx_array = np.concatenate(
-#             (face_idx_array, face_idx_element)
-#         )
-#         n_contacts = face_idx_element.shape[0]
-#         position_idx_array = np.concatenate(
-#             (position_idx_array, i * np.ones((n_contacts,)))
-#         )
-
-#     position_idx_array = position_idx_array.astype(int)
-#     face_idx_array = face_idx_array.astype(int)
-#     return position_idx_array, face_idx_array, element_position
-
-
 @njit(cache=True)
-def _find_face_neighborhood(faces_centers, position_collection, neighborhood_size):
+def _find_points_in_cylinder(points, cylinder_center, cylinder_axis, cylinder_length):
     """
-    Finds indices of faces with centers within a sphere of neighborhood_size around each element_position
+    Finds indices of points within a cylinder
     Parameters
     ----------
-    faces_centers
-    element_centers
-    center_of_mass
+    points
+    cylinder_center,
+    cylinder_axis,
+    cylinder_length,
+    radius
 
     Returns
     -------
@@ -314,150 +176,492 @@ def _find_face_neighborhood(faces_centers, position_collection, neighborhood_siz
     Not benchmarked
 
     """
-    element_position = _node_to_element_position(position_collection)
-    n_element = element_position.shape[-1]
-    n_faces = faces_centers.shape[-1]
-    position_idx_array = np.zeros((n_element * n_faces), dtype=np.int64)
-    face_idx_array = np.zeros((n_element * n_faces), dtype=np.int64)
+
     # find face neighborhood of each element position
-    for i in range(n_element):
-        for j in range(n_faces):
-            position_idx_array[i * n_faces + j] = i
-            face_idx_array[i * n_faces + j] = j
-    return position_idx_array, face_idx_array, element_position
-
-
-@njit(cache=True)
-def rod_mesh_contact(
-    faces,
-    face_normals,
-    face_centers,
-    element_position,
-    element_directors,
-    side_vectors,
-    position_idx_array,
-    face_idx_array,
-    surface_tol,
-    penetration_depth,
-    k,
-    nu,
-    radius,
-    mass,
-    velocity_collection,
-    external_forces,
-):
-    """
-    This function computes the plane force response on the element, in the
-    case of contact. Contact model given in Eqn 4.8 Gazzola et. al. RSoS 2018 paper
-    is used.
-
-    Parameters
-    ----------
-    system
-
-    Returns
-    -------
-    magnitude of the plane response
-    """
-
-    # Damping force response due to velocity towards the plane
-    element_velocity = _node_to_element_velocity(
-        mass=mass, node_velocity_collection=velocity_collection
+    points_to_cylinder_center = points - cylinder_center
+    distance_in_axis_direction = _batch_product_i_ik_to_k(
+        cylinder_axis, points_to_cylinder_center
     )
-
-    if len(face_idx_array) > 0:
-        element_position_contacts = element_position[:, position_idx_array]
-        # element_directors_contacts = element_directors[:, :, position_idx_array]
-        contact_face_centers = face_centers[:, face_idx_array]
-        normals_on_elements = face_normals[:, face_idx_array]
-        radius_contacts = radius[position_idx_array]
-        element_velocity_contacts = element_velocity[:, position_idx_array]
-        contact_faces = faces[:, :, face_idx_array]
-        contact_faces_vertex_A = contact_faces[:, 0, :]
-        contact_faces_vertex_B = contact_faces[:, 1, :]
-        contact_faces_vertex_C = contact_faces[:, 2, :]
-        contact_faces_side_vectors = side_vectors[:, :, face_idx_array]
-        contact_faces_side_AB = contact_faces_side_vectors[:, 0, :]
-        contact_faces_side_AC = contact_faces_side_vectors[:, 1, :]
-        contact_faces_side_BC = contact_faces_side_vectors[:, 2, :]
-    else:
-        element_position_contacts = element_position
-        # element_directors_contacts = element_directors
-        contact_face_centers = np.zeros_like(element_position)
-        normals_on_elements = np.zeros_like(element_position)
-        radius_contacts = radius
-        element_velocity_contacts = element_velocity
-        contact_faces_vertex_A = np.zeros_like(element_position)
-        contact_faces_vertex_B = np.zeros_like(element_position)
-        contact_faces_vertex_C = np.zeros_like(element_position)
-        contact_faces_side_AB = np.zeros_like(element_position)
-        contact_faces_side_AC = np.zeros_like(element_position)
-        contact_faces_side_BC = np.zeros_like(element_position)
-
-    # intersection check
-    # TODO replace sphere-triangle intersection with cylinder-triangle intersection
-    (
-        no_intersection_idx,
-        distance_from_face_plane,
-    ) = _batch_sphere_triangle_intersection_check(
-        sphere_centers=element_position_contacts,
-        sphere_radii=radius_contacts,
-        triangle_centers=contact_face_centers,
-        triangle_normals=normals_on_elements,
-        triangle_vertices_A=contact_faces_vertex_A,
-        triangle_vertices_B=contact_faces_vertex_B,
-        triangle_vertices_C=contact_faces_vertex_C,
-        triangle_side_AB=contact_faces_side_AB,
-        triangle_side_AC=contact_faces_side_AC,
-        triangle_side_BC=contact_faces_side_BC,
-        surface_tol=surface_tol,
-    )
-
-    # Elastic force response due to penetration
-    plane_penetration = np.minimum(distance_from_face_plane - radius_contacts, 0.0)
-    elastic_force = -k * _batch_product_k_ik_to_ik(
-        plane_penetration, normals_on_elements
-    )
-
-    normal_component_of_element_velocity = _batch_dot(
-        normals_on_elements, element_velocity_contacts
-    )
-    damping_force = -nu * _batch_product_k_ik_to_ik(
-        normal_component_of_element_velocity, normals_on_elements
-    )
-
-    # Compute total plane response force
-    plane_response_force_contacts = elastic_force + damping_force
-
-    # Check if the rod elements are in contact with plane.
-    no_penetration_idx = np.where(
-        (distance_from_face_plane - radius_contacts) > surface_tol
+    points_outside_cylinder_idx = np.where(
+        np.abs(distance_in_axis_direction) > cylinder_length / 2
     )[0]
-    deep_penetration_idx = np.where(plane_penetration < -penetration_depth)[0]
-    # check if the distance to the closest point on the triangle is smaller than the plane_intersection_radius (we can modify this later for cylinder)
-
-    # If rod element does not have any penetration with face plane, plane cannot apply response
-    # force on the element. Thus lets set plane response force to 0.0 for the no contact points.
-    plane_response_force_contacts[..., no_penetration_idx] = 0.0
-
-    # If rod element does not intersect with face, plane cannot apply response
-    # force on the element. Thus lets set plane response force to 0.0 for the no contact points.
-    plane_response_force_contacts[..., no_intersection_idx] = 0.0
-
-    # for rigid body cases we specify a penetration depth to stop the contact from happening when it's not actually in contact
-    plane_response_force_contacts[..., deep_penetration_idx] = 0.0
-    plane_response_forces = np.zeros_like(external_forces)
-    for i in range(len(position_idx_array)):
-        plane_response_forces[
-            :, position_idx_array[i]
-        ] += plane_response_force_contacts[:, i]
-    # Update the external forces
-    _elements_to_nodes_inplace(plane_response_forces, external_forces)
+    points_to_cylinder_center_in_radial_direction = (
+        points_to_cylinder_center
+        - _batch_product_i_k_to_ik(cylinder_axis, distance_in_axis_direction)
+    )
 
     return (
-        _batch_norm(plane_response_force_contacts),
-        no_penetration_idx,
-        no_intersection_idx,
-        normals_on_elements,
-        element_position_contacts,
+        points_outside_cylinder_idx,
+        points_to_cylinder_center,
+        points_to_cylinder_center_in_radial_direction,
     )
+    
+
+
+class Searcher:
+    def __init__(self,
+                 search_method:str,
+                 search_radius:float|NDArray[np.float64],
+                 n_iterations_per_search:int=1,
+                 **kwargs,
+                 ):
+        assert(search_method == "element-wise" or search_method == "center-radius"),"Method must either be element-wise or center-radius"
+        if search_method == "element-wise":
+            self.search = self.element_wise_search
+        else:
+            self.search = self.center_radius_search
+        self.count = 0
+        assert np.all(search_radius>0),"Search radius must be a positive value"
+        self.radius = search_radius
+        self.n_iterations_per_search = n_iterations_per_search
+
+    def element_wise_search(self,face_centers, element_position):
+        return self._element_wise_search(face_centers,element_position,self.radius)
+    
+    def center_radius_search(self,face_centers,element_position):
+        return self._center_radius_search(face_centers,element_position,self.radius)
+
+    @staticmethod
+    @njit(cache=True)
+    def _element_wise_search(face_centers, element_position,search_radius): 
+        """
+        Finds indices of faces with centers within a sphere of search_radius around each element_position
+        Parameters
+        ----------
+        face_centers
+        element_position
+        search_radius
+
+        Returns
+        -------
+        neighborhood_idx
+
+        Notes
+        -----
+        Not benchmarked
+
+        """
+        n_element = element_position.shape[-1]
+        position_idx_array = np.empty((0))
+        face_idx_array = np.empty((0))
+
+        # find face neighborhood of each element position
+        for i in range(n_element):
+            deltas =  face_centers - np.array([element_position[0,i],element_position[1,i],element_position[2,i]]).reshape((3,1))
+            distances = _batch_norm(deltas[:,:])
+            face_idx_element = np.where(distances<search_radius[i])[0]
+            face_idx_array = np.concatenate(
+                (face_idx_array, face_idx_element)
+            )
+            n_contacts = face_idx_element.shape[0]
+            position_idx_array = np.concatenate(
+                (position_idx_array, i * np.ones((n_contacts,)))
+            )
+
+        position_idx_array = position_idx_array.astype(np.int64)
+        face_idx_array = face_idx_array.astype(np.int64)
+        return position_idx_array, face_idx_array
+    
+    @staticmethod
+    @njit(cache=True)
+    def _center_radius_search(face_centers, element_position,search_radius): 
+        """
+        Finds indices of faces with centers within a sphere of search_radius around element_position center
+        Parameters
+        ----------
+        face_centers
+        element_position
+        search_radius
+
+        Returns
+        -------
+        neighborhood_idx
+
+        Notes
+        -----
+        Not benchmarked
+
+        """
+        n_element = element_position.shape[-1]
+        center = np.sum(element_position,axis=1).reshape((3,1))/n_element
+        position_idx_array = np.empty((0))
+        face_idx_array = np.empty((0))
+
+        # find neighborhood around center
+        deltas =  face_centers - center
+        distances = _batch_norm(deltas[:,:])
+        face_idx_element = np.where(distances<search_radius)[0]
+        n_contacts = face_idx_element.shape[0]
+        for i in range(n_element):
+            face_idx_array = np.concatenate(
+                (face_idx_array, face_idx_element)
+            )
+            position_idx_array = np.concatenate(
+                (position_idx_array, i * np.ones((n_contacts,)))
+            )
+
+        position_idx_array = position_idx_array.astype(np.int64)
+        face_idx_array = face_idx_array.astype(np.int64)
+        return position_idx_array, face_idx_array
+
+
+class Grid:
+    def __init__(self,
+                 rod:RodType,
+                 surface:GeneralSurface,
+                 grid_dimension:int=3,
+                 exit_boundary_condition:bool=False,
+                 grid_axes:list=[0,1],
+                 **kwargs):
+        super().__init__()
+        assert (grid_dimension in [2,3]),"Please select a valid grid dimension. Either 2 for 2D grids or 3 for 3D grids"
+        self.dimension = grid_dimension
+        self.n_faces = surface.n_faces
+        self.size = self.compute_grid_size(rod,surface)
+        self.min_point = surface.min_point
+        self.surface_scale = surface.scale
+        self.exit_boundary_condition = exit_boundary_condition
+        assert len(grid_axes) == 2,"grid axes must have length 2 for 2D grids"
+        for axis in grid_axes:
+            assert axis in [0,1,2], "grid axes must be one of 0,1,2 for x,y,z axes respectively"
+        self.axes = grid_axes
+        self._generate_grid(surface)
+        if self.dimension == 2:
+            self.find_faces =  partial(
+                    self._find_faces_from_2D_grid,
+                    surface_grid=self.surface_grid,
+                    x_min = self.min_point[self.axes[0]],
+                    y_min = self.min_point[self.axes[1]],
+                    grid_axes=self.axes,
+                    grid_size = self.size,
+                    exit_boundary_condition=self.exit_boundary_condition,
+                )
+        else:
+            self.find_faces = partial(
+                    self._find_faces_from_3D_grid,
+                    surface_grid=self.surface_grid,
+                    x_min = self.min_point[0],
+                    y_min = self.min_point[1],
+                    z_min = self.min_point[2],
+                    grid_size = self.size,
+                    exit_boundary_condition=self.exit_boundary_condition,
+                )
+
+    @staticmethod
+    def compute_grid_size(rod,surface):
+        rod_element_max_dimenension = np.sqrt((2 * max(rod.radius)) ** 2 + (max(rod.rest_lengths)) ** 2)
+        surface_min_side_length = min(np.min(_batch_norm(surface.side_vectors[:,0,:])),np.min(_batch_norm(surface.side_vectors[:,1,:])),np.min(_batch_norm(surface.side_vectors[:,2,:])))
+        return max(rod_element_max_dimenension,surface_min_side_length)
+    
+    def _generate_grid(self,surface):
+        if self.dimension == 2:
+            face_x_left = np.min(surface.faces[self.axes[0], :, :], axis=0)
+            face_x_right = np.max(surface.faces[self.axes[0], :, :], axis=0)
+            face_y_down = np.min(surface.faces[self.axes[1], :, :], axis=0)
+            face_y_up = np.max(surface.faces[self.axes[1], :, :], axis=0)
+            self.surface_grid = dict(
+                                    self._create_surface_grid_2D(
+                                    surface.faces,
+                                    self.size,
+                                    self.min_point[self.axes[0]],
+                                    self.min_point[self.axes[1]],
+                                    self.axes,
+                                    face_x_left,
+                                    face_x_right,
+                                    face_y_down,
+                                    face_y_up,
+                                )
+                            )
+        elif self.dimension == 3:
+            face_x_left = np.min(surface.faces[0, :, :], axis=0)
+            face_x_right = np.max(surface.faces[0, :, :], axis=0)
+            face_y_down = np.min(surface.faces[1, :, :], axis=0)
+            face_y_up = np.max(surface.faces[1, :, :], axis=0)
+            face_z_back = np.min(surface.faces[2, :, :], axis=0)
+            face_z_front = np.max(surface.faces[2, :, :], axis=0)
+            self.surface_grid = dict(
+                self._create_surface_grid_3D(
+                    surface.faces,
+                    self.size,
+                    self.min_point[0],
+                    self.min_point[1],
+                    self.min_point[2],
+                    face_x_left,
+                    face_x_right,
+                    face_y_down,
+                    face_y_up,
+                    face_z_back,
+                    face_z_front,
+                )
+            )
+
+    @staticmethod
+    @njit(cache=True)
+    def _create_surface_grid_2D(
+        faces,
+        grid_size,
+        x_min,
+        y_min,
+        grid_axes,
+        face_x_left,
+        face_x_right,
+        face_y_down,
+        face_y_up,
+    ):
+        n_x_positions = int(
+            np.ceil((np.max(faces[grid_axes[0], :, :]) - x_min) / grid_size)
+        )  # number of grid sizes that fit in x direction
+        n_y_positions = int(
+            np.ceil((np.max(faces[grid_axes[1], :, :]) - y_min) / grid_size)
+        )  # number of grid sizes that fit in y direction
+        faces_grid = dict()
+        for i in range(n_x_positions):
+            x_left = x_min + (
+                max(0, i - 1) * grid_size
+            )  # current grid square left x coordinate
+            x_right = x_min + (
+                min(n_x_positions - 1, i + 1) * grid_size
+            )  # current grid square right x coordinate
+            for j in range(n_y_positions):
+                y_down = y_min + (
+                    max(0, j - 1) * grid_size
+                )  # current grid square down y coordinate
+                y_up = y_min + (
+                    min(n_y_positions - 1, j + 1) * grid_size
+                )  # current grid square up y coordinate
+                if (
+                    len(
+                        np.where(
+                            (
+                                (
+                                    face_y_down > y_up
+                                )  # if face_y_down coordinate is greater than grid square up position then face is above grid square
+                                + (
+                                    face_y_up < y_down
+                                )  # if face_y_up coordinate is lower than grid square down position then face is below grid square
+                                + (
+                                    face_x_right < x_left
+                                )  # if face_x_right coordinate is lower than grid square left position then face is to the left of the grid square
+                                + (
+                                    face_x_left > x_right
+                                )  # if face_x_left coordinate is greater than grid square right position then face is to the right of the grid square
+                            )
+                            == 0  # if the face is not below, above, to the right of or, to the left of the grid then they must intersect
+                        )[0]
+                    )
+                    > 0
+                ):
+                    faces_grid[(i, j)] = np.where(
+                        (
+                            (face_y_down > y_up)
+                            + (face_y_up < y_down)
+                            + (face_x_right < x_left)
+                            + (face_x_left > x_right)
+                        )
+                        == 0
+                    )[0]
+        return faces_grid
+
+    @staticmethod
+    @njit(cache=True)
+    def _create_surface_grid_3D(
+        faces,
+        grid_size,
+        x_min,
+        y_min,
+        z_min,
+        face_x_left,
+        face_x_right,
+        face_y_down,
+        face_y_up,
+        face_z_back,
+        face_z_front,
+    ):
+        n_x_positions = int(
+            np.ceil((np.max(faces[0, :, :]) - x_min) / grid_size)
+        )  # number of grid sizes that fit in x direction
+        n_y_positions = int(
+            np.ceil((np.max(faces[1, :, :]) - y_min) / grid_size)
+        )  # number of grid sizes that fit in y direction
+        n_z_positions = int(
+            np.ceil((np.max(faces[2, :, :]) - z_min) / grid_size)
+        )  # number of grid sizes that fit in z direction
+        faces_grid = dict()
+        for i in range(n_x_positions):
+            x_left = x_min + (
+                max(0, i - 1) * grid_size
+            )  # current grid cube left x coordinate
+            x_right = x_min + (
+                min(n_x_positions - 1, i + 1) * grid_size
+            )  # current grid cube right x coordinate
+            for j in range(n_y_positions):
+                y_down = y_min + (
+                    max(0, j - 1) * grid_size
+                )  # current grid cube down y coordinate
+                y_up = y_min + (
+                    min(n_y_positions - 1, j + 1) * grid_size
+                )  # current grid cube up y coordinate
+                for k in range(n_z_positions):
+                    z_back = z_min + (
+                        max(0, k - 1) * grid_size
+                    )  # current grid cube back z coordinate
+                    z_front = z_min + (
+                        min(n_z_positions - 1, k + 1) * grid_size
+                    )  # current grid cube front z coordinate
+                    if (
+                        len(
+                            np.where(
+                                (
+                                    (
+                                        face_y_down > y_up
+                                    )  # if face_y_down coordinate is greater than grid cube up position then face is above grid cube
+                                    + (
+                                        face_y_up < y_down
+                                    )  # if face_y_up coordinate is lower than grid cube down position then face is below grid cube
+                                    + (
+                                        face_x_right < x_left
+                                    )  # if face_x_right coordinate is lower than grid cube left position then face is to the left of the grid cube
+                                    + (
+                                        face_x_left > x_right
+                                    )  # if face_x_left coordinate is greater than grid cube right position then face is to the right of the grid cube
+                                    + (
+                                        face_z_front < z_back
+                                    )  # if face_z_front coordinate is lower than grid cube back position then face is behind the grid cube
+                                    + (
+                                        face_z_back > z_front
+                                    )  # if face_z_back coordinate is greater than grid cube front position then face is in front of the grid cube
+                                )
+                                == 0  # if the face is not below, above, behind, in front of, to the right of, or to the left of the grid cube then they must intersect
+                            )[0]
+                        )
+                        > 0
+                    ):
+                        faces_grid[(i, j, k)] = np.where(
+                            (
+                                (face_y_down > y_up)
+                                + (face_y_up < y_down)
+                                + (face_x_right < x_left)
+                                + (face_x_left > x_right)
+                                + (face_z_front < z_back)
+                                + (face_z_back > z_front)
+                            )
+                            == 0
+                        )[0]
+        return faces_grid
+    
+    @staticmethod
+    def _find_faces_from_2D_grid(
+        surface_grid,
+        x_min,
+        y_min,
+        grid_axes,
+        grid_size,
+        position_collection,
+        exit_boundary_condition,
+    ):
+
+        element_position = _node_to_element_position(position_collection)
+        n_element = element_position.shape[-1]
+        position_idx_array = np.empty((0))
+        face_idx_array = np.empty((0))
+        grid_position = np.round(
+            (element_position[grid_axes, :] - np.array([x_min, y_min]).reshape((2, 1)))
+            / grid_size
+        )
+        # here we take the element position subtract the grid left most lower corner position (to get distance from that point)
+        # The distance divided by the grid size converts the distance to units of grid size.
+        # Rounding gives us the nearest corner to that element center position
+        # Since any grid square can contain at most one element any element will have to lie within the four squares around the corner we found above.
+
+        # find face neighborhood of each element position
+        for i in range(n_element):
+            try:
+                face_idx_element_no_duplicates = surface_grid[
+                    (int(grid_position[0, i]), int(grid_position[1, i]))
+                ]
+            except KeyError:
+                face_idx_element_no_duplicates = np.empty((0))
+                if (exit_boundary_condition) and (face_idx_element_no_duplicates.size == 0):
+                    raise BoundaryError(
+                        "Rod outside surface grid boundary"
+                    )  # a rod element is within four grid squares with no faces
+
+            face_idx_array = np.concatenate(
+                (face_idx_array, face_idx_element_no_duplicates)
+            )
+            n_contacts = face_idx_element_no_duplicates.shape[0]
+            position_idx_array = np.concatenate(
+                (position_idx_array, i * np.ones((n_contacts,)))
+            )
+
+        position_idx_array = position_idx_array.astype(int)
+        face_idx_array = face_idx_array.astype(int)
+        return position_idx_array, face_idx_array, element_position
+
+    @staticmethod
+    def _find_faces_from_3D_grid(
+        surface_grid,
+        x_min,
+        y_min,
+        z_min,
+        grid_size,
+        position_collection,
+        exit_boundary_condition,
+    ):
+        """
+        here we take the element position subtract the grid left most lower corner position (to get distance from that point)
+        The distance divided by the grid size converts the distance to units of grid size.
+        Rounding gives us the nearest corner to that element center position
+        Since any grid square can contain at most one element any element will have to lie within the 8 cubes around the corner we found above.
+        """
+        element_position = _node_to_element_position(position_collection)
+        n_element = element_position.shape[-1]
+        position_idx_array = np.empty((0))
+        face_idx_array = np.empty((0))
+        grid_position = np.round(
+            (element_position - np.array([x_min, y_min, z_min]).reshape((3, 1))) / grid_size
+        )
+
+        # find face neighborhood of each element position
+        for i in range(n_element):
+            try:
+                face_idx_element_no_duplicates = surface_grid[
+                    (
+                        int(grid_position[0, i]),
+                        int(grid_position[1, i]),
+                        int(grid_position[2, i]),
+                    )
+                ]
+            except KeyError:
+                face_idx_element_no_duplicates = np.empty((0))
+                if (exit_boundary_condition) and (face_idx_element_no_duplicates.size == 0):
+                    raise BoundaryError(
+                        "Rod outside surface grid boundary"
+                    )  # a rod element is within eight grid cubes with no faces
+
+            face_idx_array = np.concatenate(
+                (face_idx_array, face_idx_element_no_duplicates)
+            )
+            n_contacts = face_idx_element_no_duplicates.shape[0]
+            position_idx_array = np.concatenate(
+                (position_idx_array, i * np.ones((n_contacts,)))
+            )
+
+        position_idx_array = position_idx_array.astype(int)
+        face_idx_array = face_idx_array.astype(int)
+        return position_idx_array, face_idx_array, element_position
+
+
+    def save_to(self,name:str,folder="/"):
+        assert folder[-1]=="/","Folder path must end with /"
+        if folder=="/":
+            folder = ""
+        with open("{0}{1}.dat".format(folder,name), "wb") as file:
+            dill.dump(self, file)
+
+    @staticmethod
+    def load(file_path:str):
+        with open(file_path, "rb") as file:
+            loaded_object = dill.load(file)
+            assert isinstance(loaded_object,Grid),"Loaded file must be a saved Grid object"
+        return loaded_object
