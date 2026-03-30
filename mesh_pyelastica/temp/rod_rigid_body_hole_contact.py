@@ -4,6 +4,7 @@ from typing import Type
 from numba import njit
 import numpy as np
 from mesh_pyelastica.mesh_rigid_body import MeshRigidBody
+from mesh_pyelastica.mesh_contact_utils import _find_points_in_cylinder
 from elastica._linalg import (
     _batch_cross,
     _batch_norm,
@@ -132,20 +133,15 @@ class RodMeshRigidBodyCircularHoleContact(NoContact):
 
         # find elements inside hole
         element_position = _node_to_element_position(system_one_position_collection)
-        elements_to_hole_center = element_position - (
-            system_two_position + system_two_director @ hole_center
-        )
-        distance_in_axis_direction = _batch_product_i_ik_to_k(
-            system_two_director @ hole_axis, elements_to_hole_center
-        )
-        elements_outside_hole_idx = np.where(
-            np.abs(distance_in_axis_direction) > hole_length / 2
-        )[0]
-        elements_to_hole_center_in_radial_direction = (
-            elements_to_hole_center
-            - _batch_product_i_k_to_ik(
-                system_two_director @ hole_axis, distance_in_axis_direction
-            )
+        (
+            elements_outside_hole_idx,
+            elements_to_hole_center,
+            elements_to_hole_center_in_radial_direction,
+        ) = _find_points_in_cylinder(
+            element_position,
+            system_two_position + system_two_director @ hole_center,
+            system_two_director @ hole_axis,
+            hole_length,
         )
         elements_penetration = (
             hole_radius
@@ -285,25 +281,20 @@ class RodMeshRigidBodyCircularPathHoleContact(NoContact):
     ):
 
         # find elements inside hole
+        element_position = _node_to_element_position(system_one_position_collection)
         for i in range(n_cylinders):
             hole_center = hole_centers[:, i : i + 1]
             hole_axis = hole_axes[:, i]
             hole_length = hole_lengths[i]
-            element_position = _node_to_element_position(system_one_position_collection)
-            elements_to_hole_center = element_position - (
-                system_two_position + system_two_director @ hole_center
-            )
-            distance_in_axis_direction = _batch_product_i_ik_to_k(
-                system_two_director @ hole_axis, elements_to_hole_center
-            )
-            elements_outside_hole_idx = np.where(
-                np.abs(distance_in_axis_direction) > hole_length / 2
-            )[0]
-            elements_to_hole_center_in_radial_direction = (
-                elements_to_hole_center
-                - _batch_product_i_k_to_ik(
-                    system_two_director @ hole_axis, distance_in_axis_direction
-                )
+            (
+                elements_outside_hole_idx,
+                elements_to_hole_center,
+                elements_to_hole_center_in_radial_direction,
+            ) = _find_points_in_cylinder(
+                element_position,
+                system_two_position + system_two_director @ hole_center,
+                system_two_director @ hole_axis,
+                hole_length,
             )
             elements_penetration = (
                 hole_radius
