@@ -1,7 +1,7 @@
-__doc__ = """Timestepping utilities to be used with Rod and MeshSurface classes"""
+__doc__ = """Timestepping utilities to be used with Rod and GeneralSurface classes"""
 __all__ = [
     "BoundaryError",
-    "mesh_surface_integrate",
+    "grid_integrate",
 ]
 import numpy as np
 from tqdm import tqdm
@@ -13,7 +13,7 @@ class BoundaryError(Exception):
 
 
 # TODO Improve interface of this function to take args and kwargs for ease of use
-def mesh_surface_integrate(
+def grid_integrate(
     StatefulStepper,
     System,
     final_time: float,
