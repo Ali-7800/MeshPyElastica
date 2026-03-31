@@ -5,13 +5,11 @@ from elastica.surface.plane import Plane
 from numba import njit
 import numpy as np
 from mesh_pyelastica.general_rigid_body import GeneralRigidBody
-# from mesh_pyelastica.structured_surface import HalfPlane, FunctionBasedSurface
 from numpy.typing import NDArray
 from elastica._linalg import (
     _batch_cross,
     _batch_dot,
     _batch_norm,
-    _batch_product_k_ik_to_ik,
     _batch_product_i_ik_to_k,
     _batch_product_i_k_to_ik,
     _batch_vec_oneD_vec_cross,

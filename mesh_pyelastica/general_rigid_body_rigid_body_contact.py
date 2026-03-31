@@ -14,7 +14,7 @@ from elastica._linalg import (
 
 class GeneralRigidBodyRigidBodyContact(NoContact,SDFCoordinateTransform):
     """
-    Contact between a two GeneralRigidBody objects defined, system_one must have a mesh and the system_two must have a signed distance function.
+    Contact between two GeneralRigidBody objects, system_one must have a mesh and the system_two must have a signed distance function.
 
     Examples
     --------
