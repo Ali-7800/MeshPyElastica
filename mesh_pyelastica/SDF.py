@@ -1,6 +1,5 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.widgets import Slider
 from skimage import measure
 from numba import njit
 from elastica._linalg import _batch_norm
@@ -594,7 +593,7 @@ class SDF:
     def Polygon(vertices, height):
         vertices = np.array(vertices)
         
-        # @njit(cache=True)
+        @njit(cache=True)
         def sdf(x, y, z):
             N = x.shape[0]
 
@@ -699,6 +698,63 @@ class SDF:
             return d, np.vstack((nx, ny, nz))
         return SDF(sdf, coordinate_system="cartesian")
     
+    @staticmethod
+    def CutHollowSphere(R_outer, R_inner, h):
+        """
+        Parameters:
+            R_outer : outer radius of the sphere
+            R_inner : inner radius of the hollow part
+            h       : half-height along z-axis to cut the sphere (keeps z <= h)
+        """
+        @njit(cache=True)
+        def sdf(x, y, z):
+            # distance from origin
+            r = np.sqrt(x*x + y*y + z*z)
+
+            # --- hollow sphere SDF ---
+            r_mid = 0.5 * (R_outer + R_inner)
+            thickness = 0.5 * (R_outer - R_inner)
+            d_sphere = np.abs(r - r_mid) - thickness
+
+            # gradient: d/dx |r - r_mid| = sign(r - r_mid) * x/r
+            # BUG FIX: was using a malformed `q` that didn't correctly encode the sign
+            sign = np.where(r - r_mid >= 0, 1.0, -1.0)
+            q = sign / (r + 1e-12)
+
+            gx_s = np.zeros_like(z)
+            gy_s = np.zeros_like(z)
+            gz_s = np.zeros_like(z)
+            pos_idx = np.where(r > 1e-12)[0]
+            gx_s[pos_idx] = (x * q)[pos_idx]
+            gy_s[pos_idx] = (y * q)[pos_idx]
+            gz_s[pos_idx] = (z * q)[pos_idx]
+
+            # --- cut plane SDF: keep z <= h, so d_cut = z - h ---
+            d_cut = z - h
+            gx_c = np.zeros_like(z)
+            gy_c = np.zeros_like(z)
+            gz_c = np.ones_like(z)   # BUG FIX: was `zeros_like` + `+= 1.0` mutation
+
+            # --- intersection: max(d_sphere, d_cut) ---
+            d  = d_sphere.copy()
+            gx = gx_s.copy()
+            gy = gy_s.copy()
+            gz = gz_s.copy()
+
+            cut_idx = np.where(d_cut >= d_sphere)[0]   # d_cut dominates → use it
+            d[cut_idx]  = d_cut[cut_idx]
+            gx[cut_idx] = gx_c[cut_idx]
+            gy[cut_idx] = gy_c[cut_idx]
+            gz[cut_idx] = gz_c[cut_idx]
+
+            # --- normalize gradient ---
+            nrm = np.sqrt(gx*gx + gy*gy + gz*gz)
+            nx = gx / (nrm + 1e-14)
+            ny = gy / (nrm + 1e-14)
+            nz = gz / (nrm + 1e-14)
+
+            return d, np.vstack((nx, ny, nz))
+        return SDF(sdf)
 
 class SDFCoordinateTransform:
     @staticmethod
