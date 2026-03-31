@@ -16,6 +16,9 @@ from mesh_pyelastica.general_rigid_body import (
 from mesh_pyelastica.general_rigid_body_structured_surface_contact import (
     GeneralRigidBodyPlaneContact,
 )
+from mesh_pyelastica.general_rigid_body_general_surface_contact import (
+    GeneralRigidBodyGeneralSurfaceContact,
+)
 from mesh_pyelastica.rod_general_rigid_body_contact import (
     RodGeneralRigidBodyContact,
 )
