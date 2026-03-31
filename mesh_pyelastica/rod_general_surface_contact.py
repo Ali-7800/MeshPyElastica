@@ -254,9 +254,9 @@ class RodGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
         return self.rod_surface_SDF_contact(
         system_one.position_collection,
         system_one.external_forces,
-        system_one.velocity,
+        system_one.velocity_collection,
         system_one.radius,
-        system_two.SDF,
+        system_two.SDF.defining_function,
         self.SDF_coordinate_transform,     
         self.surface_tol,
         self.k,
