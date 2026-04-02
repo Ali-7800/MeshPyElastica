@@ -54,12 +54,12 @@ class Geometry:
     
     def _mesh_init(self):
         self.mesh = self.mesh.triangulate()
+        self.mesh.translate(-np.array(self.mesh.center),inplace=True) # translate mesh to origin for consistency with SDF
         self.vertex_area_calculation()
         self.vertices = self.mesh.points.T
         self.face_indices_calculation(
                 self.mesh.faces, self.mesh.n_faces_strict,
             )
-        self.mesh.translate(-np.array(self.mesh.center)) # translate mesh to origin for consistency with SDF
         try:
             self.vertex_normals = self.mesh.active_normals.T
         except AttributeError:
