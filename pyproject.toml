@@ -30,6 +30,7 @@ svt = { git = "git@github.com:Ali-7800/SVT.git", branch = "main", optional = tru
 [tool.poetry.group.dev.dependencies]
 black = "^22.3.0"
 pytest = "^7.1.2"
+scikit-image = "^0.25.2"
 coverage = "^6.3.3"
 pytest-html = "^3.1.1"
 pytest-cov = "^3.0.0"
