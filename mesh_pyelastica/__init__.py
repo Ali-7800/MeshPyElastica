@@ -36,7 +36,11 @@ from mesh_pyelastica.grid_integrator import (
 from mesh_pyelastica.general_rigid_body_rigid_body_contact import (
     GeneralRigidBodyRigidBodyContact,
 )
-from mesh_pyelastica.relative_motion import RelativeLinearMotionConnection
+from mesh_pyelastica.motion_limits import (
+    RelativeLinearMotionLimits,
+    RelativeAngularMotionLimits,
+    AbsoluteAngularMotionLimits,
+)
 from mesh_pyelastica.geometry import (
     Geometry,
 )
@@ -52,4 +56,15 @@ from mesh_pyelastica.rigid_body_forcing import (
 )
 from mesh_pyelastica.mesh_callback import (
     DynamicMeshCallBack,
+)
+from mesh_pyelastica.rod_rigid_body_hole_contact import (
+    RodRigidBodyCircularHoleContact,
+    RodRigidBodyCircularPathHoleContact,
+    RodRigidBodyQuadrilateralHoleContact,
+)
+from mesh_pyelastica.virtual_muscles import (
+    VirtualMuscle,
+    RigidBodyVirtualMuscleForcing,
+    RigidBodyRigidBodyVirtualMuscleConnection,
+    RodVirtualMuscleParallelConnection,
 )
