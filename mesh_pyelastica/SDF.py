@@ -301,8 +301,10 @@ class SDF:
         f2 = other.defining_function
         @njit(cache=True)
         def sdf(x, y, z):
-            d1,n1x,n1y,n1z = f1(x,y,z)
-            d2,n2x,n2y,n2z = f2(x,y,z)
+            d1,n1 = f1(x,y,z)
+            d2,n2 = f2(x,y,z)
+            n1x,n1y,n1z = n1[0], n1[1], n1[2]
+            n2x,n2y,n2z = n2[0], n2[1], n2[2]
 
             mask = d1 < d2
 
@@ -321,8 +323,10 @@ class SDF:
         @njit(cache=True)
         def sdf(x, y, z):
 
-            d1,n1x,n1y,n1z = f1(x,y,z)
-            d2,n2x,n2y,n2z = f2(x,y,z)
+            d1,n1 = f1(x,y,z)
+            d2,n2 = f2(x,y,z)
+            n1x,n1y,n1z = n1[0], n1[1], n1[2]
+            n2x,n2y,n2z = n2[0], n2[1], n2[2]
 
             mask = d1 > d2
 
@@ -368,8 +372,10 @@ class SDF:
         @njit(cache=True)
         def sdf(x, y, z):
 
-            d1,n1x,n1y,n1z = f1(x,y,z)
-            d2,n2x,n2y,n2z = f2(x,y,z)
+            d1,n1 = f1(x,y,z)
+            d2,n2 = f2(x,y,z)
+            n1x,n1y,n1z = n1[0], n1[1], n1[2]
+            n2x,n2y,n2z = n2[0], n2[1], n2[2]
 
             h = clamp(0.5 + 0.5*(d2-d1)/k, 0.0, 1.0)
 
@@ -396,8 +402,10 @@ class SDF:
         @njit(cache=True)
         def sdf(x, y, z):
 
-            d1,n1x,n1y,n1z = f1(x,y,z)
-            d2,n2x,n2y,n2z = f2(x,y,z)
+            d1,n1 = f1(x,y,z)
+            d2,n2 = f2(x,y,z)
+            n1x,n1y,n1z = n1[0], n1[1], n1[2]
+            n2x,n2y,n2z = n2[0], n2[1], n2[2]
 
             d2 = -d2
             n2x,n2y,n2z = -n2x,-n2y,-n2z
