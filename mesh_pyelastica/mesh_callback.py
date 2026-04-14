@@ -1,5 +1,5 @@
 __doc__ = """ Module containing callback and datafile classes. """
-__all__ = ["MeshRigidBodyCallBack"]
+__all__ = ["DynamicMeshCallBack"]
 
 from elastica import CallBackBaseClass
 
@@ -18,7 +18,8 @@ class DynamicMeshCallBack(CallBackBaseClass):
         system,
         time,
         current_step: int,
-    ):
+    ):  
+        
         if current_step % self.every == 0:
             self.callback_params["time"].append(time)
             self.callback_params["step"].append(current_step)
