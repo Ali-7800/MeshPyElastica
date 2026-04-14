@@ -397,7 +397,7 @@ class RodGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
         )
 
     @staticmethod
-    @njit(cache=True)
+    @njit
     def rod_surface_SDF_contact(
         system_one_position_collection,
         system_one_external_forces,
@@ -1101,3 +1101,10 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
             static_friction_force_along_rolling_direction, external_forces
         )
         external_torques += static_rolling_torque
+
+# class RodParallelSDFSurfaceContact(NoContact,SDFCoordinateTransform):
+#     def __init__(self,
+#                  k: float,
+#                  nu: float,
+#                  surface_tol:float=1e-4,) -> None:
+#         super().__init__()

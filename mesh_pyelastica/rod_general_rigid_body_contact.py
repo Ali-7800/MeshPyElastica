@@ -9,20 +9,13 @@ from elastica._linalg import (
     _batch_vec_oneD_vec_cross,
     _batch_dot,
     _batch_matvec,
-    _batch_product_i_k_to_ik
 )
-from elastica.typing import RodType, SystemType
-from typing import TypeVar, Generic, Type
+from elastica.typing import RodType
+from typing import Type
 from numba import njit
 import numpy as np
 from mesh_pyelastica.general_rigid_body import GeneralRigidBody
 from mesh_pyelastica.SDF import SDFCoordinateTransform
-from numpy.typing import NDArray
-from elastica.rigidbody.sphere import Sphere
-from elastica.rigidbody.cylinder import Cylinder
-
-S1 = TypeVar("S1")  # TODO: Find bound
-S2 = TypeVar("S2")
 
 class RodGeneralRigidBodyContact(NoContact,SDFCoordinateTransform):
     """
@@ -68,8 +61,8 @@ class RodGeneralRigidBodyContact(NoContact,SDFCoordinateTransform):
     
     def _check_systems_validity(
         self,
-        system_one: S1,
-        system_two: S2,
+        system_one: RodType,
+        system_two: GeneralRigidBody,
     ) -> None:
         """
         Here, we check the allowed system types for contact.
@@ -92,7 +85,7 @@ class RodGeneralRigidBodyContact(NoContact,SDFCoordinateTransform):
     def apply_contact(
         self,
         system_one: RodType,
-        system_two: SystemType,
+        system_two: GeneralRigidBody,
         time: np.float64 = np.float64(0.0),
     ) -> None:
         """
@@ -130,7 +123,7 @@ class RodGeneralRigidBodyContact(NoContact,SDFCoordinateTransform):
         )
 
     @staticmethod
-    @njit(cache=True)
+    @njit
     def rod_rigid_body_SDF_contact(
         system_one_position_collection,
         system_one_director_collection,

@@ -114,7 +114,7 @@ class GeneralRigidBodyGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
         )
 
     @staticmethod
-    @njit(cache=True)
+    @njit
     def mesh_SDF_contact(
         system_one_position,
         system_one_center_of_mass,
