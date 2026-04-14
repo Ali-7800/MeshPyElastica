@@ -10,7 +10,6 @@ from elastica._linalg import (
 from numba import njit
 from tqdm import tqdm
 from mesh_pyelastica.SDF import SDF
-import dill
 
 class Geometry:
     """
