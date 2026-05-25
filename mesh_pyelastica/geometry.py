@@ -41,19 +41,20 @@ class Geometry:
 
     """
 
-    def __init__(self, mesh:pv.PolyData=None, SDF:SDF=None) -> None:
+    def __init__(self, mesh:pv.PolyData=None, SDF:SDF=None,centering=True) -> None:
         if mesh is None and SDF is None:
             raise ValueError("Either a mesh or a signed distance function (SDF) must be provided for initialization.")
         if mesh is not None and SDF is not None:
             Warning("Both a mesh and a signed distance function (SDF) are provided. For best results ensure that they are consistent with each other using the visualize method and consider providing only one of them for initialization.")
         self.mesh = mesh
         if self.mesh is not None:
-            self._mesh_init()
+            self._mesh_init(centering)
         self.SDF = SDF
     
-    def _mesh_init(self):
+    def _mesh_init(self,centering):
         self.mesh = self.mesh.triangulate()
-        self.mesh.translate(-np.array(self.mesh.center),inplace=True) # translate mesh to origin for consistency with SDF
+        if centering:
+            self.mesh.translate(-np.array(self.mesh.center),inplace=True) # translate mesh to origin for consistency with SDF
         self.vertex_area_calculation()
         self.vertices = self.mesh.points.T
         self.face_indices_calculation(
