@@ -1,13 +1,67 @@
 from elastica.joint import FreeJoint
 from elastica.external_forces import NoForces
-from elastica._rotations import _inv_rotate,_rotate
-from elastica.typing import RigidBodyType, RodType
-from elastica.boundary_conditions import ConstraintBase
+from elastica._rotations import _inv_rotate
+from elastica._linalg import _batch_matmul, _batch_matrix_transpose, _batch_product_i_ik_to_k, _batch_matvec, _batch_product_i_k_to_ik
 import numpy as np
 from numpy.typing import NDArray
 from numba import njit
 
+@njit(cache=True)
+def batch_matmul_left(A, B):
+    blocksize = B.shape[2]
+    C = np.empty((3, 3, blocksize))
+    for k in range(blocksize):
+        for i in range(3):
+            for j in range(3):
+                s = 0
+                for m in range(3):
+                    s += A[(i, m)] * B[(m, j, k)]
+                C[(i, j, k)] = s
+    return C
+
+@njit(cache=True)
+def rotation_matrices_to_vectors(rotation_collection):
+    '''
+    Convert a collection of rotation matrices (3,3,N)
+    into axis-angle rotation vectors (3,N).
+
+    Each output vector:
+        direction -> rotation axis
+        magnitude -> rotation angle (radians)
+
+    Parameters
+    ----------
+    rotation_collection : ndarray (3,3,N)
+        Collection of rotation matrices.
+
+    Returns
+    -------
+    vector_collection : ndarray (3,N)
+        Axis-angle rotation vectors.
+    '''
+    blocksize = rotation_collection.shape[2]
+    vector_collection = np.empty((3, blocksize))
+    for k in range(blocksize):
+        vx = rotation_collection[(2, 1, k)] - rotation_collection[(1, 2, k)]
+        vy = rotation_collection[(0, 2, k)] - rotation_collection[(2, 0, k)]
+        vz = rotation_collection[(1, 0, k)] - rotation_collection[(0, 1, k)]
+        trace = rotation_collection[(0, 0, k)] + rotation_collection[(1, 1, k)] + rotation_collection[(2, 2, k)]
+        trace = min(trace, 3)
+        trace = max(trace, -1)
+        theta = np.arccos(0.5 * (trace - 1))
+        if theta < 1e-12:
+            vector_collection[(0, k)] = 0
+            vector_collection[(1, k)] = 0
+            vector_collection[(2, k)] = 0
+            continue
+        scale = -0.5 * theta / np.sin(theta)
+        vector_collection[(0, k)] = vx * scale
+        vector_collection[(1, k)] = vy * scale
+        vector_collection[(2, k)] = vz * scale
+    return vector_collection
+
 class RelativeLinearMotionLimits(FreeJoint):
+    
     def __init__(self,
                  k:float=0,
                  nu:float=0,
@@ -17,51 +71,29 @@ class RelativeLinearMotionLimits(FreeJoint):
         assert np.all(translation_limits[0]<translation_limits[1]),"translation lower bounds (translation_limits[0]) must be less than translation upper bounds (translation_limits[1])"
         self.translation_limits = translation_limits
     
-    def apply_forces(self, system_one,index_one, system_two, index_two, time) -> None:
-        return self.apply_relative_motion_forces(
-            system_one.position_collection,
-            system_one.velocity_collection,
-            system_one.external_forces,
-            np.array(index_one),
-            system_two.position_collection,
-            system_two.velocity_collection,
-            system_two.external_forces,
-            np.array(index_two),
-            self.translation_limits,
-            self.k,
-            self.nu,
-            )
+    def apply_forces(self, system_one, index_one, system_two, index_two, time):
+        return self.apply_relative_motion_forces(system_one.position_collection, system_one.velocity_collection, system_one.external_forces, np.array(index_one), system_two.position_collection, system_two.velocity_collection, system_two.external_forces, np.array(index_two), self.translation_limits, self.k, self.nu)
 
     @staticmethod
     @njit(cache=True)
-    def apply_relative_motion_forces(
-        system_one_position,
-        system_one_velocity,
-        system_one_external_forces,
-        index_one,
-        system_two_position,
-        system_two_velocity,
-        system_two_external_forces,
-        index_two,
-        translation_limits,
-        k,
-        nu,
-        ):
+    def apply_relative_motion_forces(system_one_position, system_one_velocity, system_one_external_forces, index_one, system_two_position, system_two_velocity, system_two_external_forces, index_two, translation_limits, k, nu):
+        translation = system_two_position[..., index_two] - system_one_position[..., index_one]
+        relative_velocity = system_two_velocity[..., index_two] - system_one_velocity[..., index_one]
+        translation_lower_bound_difference = translation - translation_limits[0].reshape((3, 1))
+        translation_upper_bound_difference = translation - translation_limits[1].reshape((3, 1))
+        translation_lower_bound_exceeded_idx = translation_lower_bound_difference < 0
+        translation_upper_bound_exceeded_idx = translation_upper_bound_difference > 0
+        lower_bound_force = (k * translation_lower_bound_difference + nu * relative_velocity) * translation_lower_bound_exceeded_idx
+        upper_bound_force = (k * translation_upper_bound_difference + nu * relative_velocity) * translation_upper_bound_exceeded_idx
+        system_one_external_forces[..., index_one] += lower_bound_force
+        system_two_external_forces[..., index_two] -= lower_bound_force
+        system_one_external_forces[..., index_one] += upper_bound_force
+        system_two_external_forces[..., index_two] -= upper_bound_force
 
-        translation = system_two_position[...,index_two]-system_one_position[...,index_one]
-        relative_velocity = system_two_velocity[...,index_two]-system_one_velocity[...,index_one]
-        translation_lower_bound_difference = translation-translation_limits[0].reshape((3,1))
-        translation_upper_bound_difference = translation-translation_limits[1].reshape((3,1))
-        translation_lower_bound_exceeded_idx = translation_lower_bound_difference<0
-        translation_upper_bound_exceeded_idx = translation_upper_bound_difference>0
-        lower_bound_force = (k*translation_lower_bound_difference+nu*relative_velocity)*translation_lower_bound_exceeded_idx
-        upper_bound_force = (k*translation_upper_bound_difference+nu*relative_velocity)*translation_upper_bound_exceeded_idx
-        system_one_external_forces[...,index_one] += lower_bound_force
-        system_two_external_forces[...,index_two] -= lower_bound_force
-        system_one_external_forces[...,index_one] += upper_bound_force
-        system_two_external_forces[...,index_two] -= upper_bound_force
+
 
 class RelativeAngularMotionLimits(FreeJoint):
+    
     def __init__(self,
                  kt:float=0,
                  nut:float=0,
@@ -77,88 +109,37 @@ class RelativeAngularMotionLimits(FreeJoint):
         self.kt = kt
         self.nut = nut
 
-    def apply_forces(self, system_one, index_one, system_two, index_two, time) -> None:
+    
+    def apply_forces(self, system_one, index_one, system_two, index_two, time):
         pass
 
-    def apply_torques(self, system_one,index_one, system_two, index_two, time) -> None:
-        return self.apply_relative_motion_torques(
-                system_one.director_collection[...,index_one],
-                system_one.omega_collection[...,index_one],
-                system_one.external_torques,
-                index_one,
-                system_two.director_collection[...,index_two],
-                system_two.omega_collection[...,index_two],
-                system_two.external_torques,
-                index_two,
-                self.rest_rotation_matrix,
-                self.rotation_axis,
-                self.angle_limits,
-                self.kt,
-                self.nut,
-                )
+    
+    def apply_torques(self, system_one, index_one, system_two, index_two, time):
+        return self.apply_relative_motion_torques(system_one.director_collection, system_one.omega_collection, system_one.external_torques, np.array(index_one), system_two.director_collection, system_two.omega_collection, system_two.external_torques, np.array(index_two), self.rest_rotation_matrix, self.rotation_axis, self.angle_limits, self.kt, self.nut)
 
     @staticmethod
-    # @njit(cache=True)
-    def apply_relative_motion_torques(
-        system_one_director,
-        system_one_omega,
-        system_one_external_torques,
-        index_one,
-        system_two_director,
-        system_two_omega,
-        system_two_external_torques,
-        index_two,
-        rest_rotation_matrix,
-        rotation_axis,
-        angle_limits,
-        kt,
-        nut,
-        ):
+    @njit(cache=True)
+    def apply_relative_motion_torques(system_one_director, system_one_omega, system_one_external_torques, index_one, system_two_director, system_two_omega, system_two_external_torques, index_two, rest_rotation_matrix, rotation_axis, angle_limits, kt, nut):
+        system_two_director_transpose = _batch_matrix_transpose(system_two_director[..., index_two])
+        rel_rot = _batch_matmul(system_one_director[..., index_one], system_two_director_transpose)
+        dev_rot = batch_matmul_left(rest_rotation_matrix.T, rel_rot)
+        rot_vec = rotation_matrices_to_vectors(dev_rot)
+        rot_vec_inertial_frame = _batch_matvec(system_two_director_transpose, rot_vec)
+        dev_omega = _batch_matvec(system_two_director_transpose, system_two_omega[..., index_two]) - _batch_matvec(_batch_matrix_transpose(system_one_director[..., index_one]), system_one_omega[..., index_one])
+        angle_error = _batch_product_i_ik_to_k(rotation_axis, rot_vec_inertial_frame)
+        omega_axis = _batch_product_i_ik_to_k(rotation_axis, dev_omega)
+        torque_mag = np.zeros_like(angle_error)
+        under_idx = np.where(angle_error < angle_limits[0])[0]
+        torque_mag[under_idx] = kt * (angle_error[under_idx] - angle_limits[0]) - nut * omega_axis[under_idx]
+        over_idx = np.where(angle_error > angle_limits[1])[0]
+        torque_mag[over_idx] = kt * (angle_error[over_idx] - angle_limits[1]) - nut * omega_axis[over_idx]
+        system_one_external_torques[..., index_one] -= _batch_matvec(system_one_director[..., index_one], _batch_product_i_k_to_ik(rotation_axis, torque_mag))
+        system_two_external_torques[..., index_two] += _batch_matvec(system_two_director[..., index_two], _batch_product_i_k_to_ik(rotation_axis, torque_mag))
 
-        # rel_rot: C_12 = C_1I @ C_I2
-        # C_12 is relative rotation matrix from system 1 to system 2
-        # C_1I is the rotation from system 1 to the inertial frame (i.e. the world frame)
-        # C_I2 is the rotation from the inertial frame to system 2 frame (inverse of system_two_director)
-        rel_rot = system_one_director[...,0] @ system_two_director[...,0].T
-        # error_rot: C_22* = C_21 @ C_12*
-        # C_22* is rotation matrix from current orientation of system 2 to desired orientation of system 2
-        # C_21 is the inverse of C_12, which describes the relative (current) rotation from system 1 to system 2
-        # C_12* is the desired rotation between systems one and two, which is saved in the static_rotation attribute
-        dev_rot = rel_rot.T @ rest_rotation_matrix
 
-        # compute rotation vectors based on C_22*
-        # scipy implementation
-        # rot_vec = Rotation.from_matrix(dev_rot).as_rotvec()
-        #
-        # implementation using custom _inv_rotate compiled with numba
-        # rotation vector between identity matrix and C_22*
-        rot_vec = _inv_rotate(np.dstack([np.eye(3), dev_rot.T])).squeeze()
-
-        # rotate rotation vector into inertial frame
-        rot_vec_inertial_frame = system_two_director[...,0].T @ rot_vec
-
-        # deviation in rotation velocity between system 1 and system 2
-        # first convert to inertial frame, then take differences
-        dev_omega = (
-            system_two_director[...,0].T @ system_two_omega
-            - system_one_director[...,0].T @ system_one_omega
-        )
-
-        # we compute the constraining torque using a rotational spring - damper system in the inertial frame
-        angle_error = np.dot(rot_vec_inertial_frame.reshape((3,)),rotation_axis)
-        omega_axis = np.dot(dev_omega.reshape((3,)),rotation_axis)
-        if angle_error < angle_limits[0]:
-            torque_mag = kt * (angle_error - angle_limits[0]) - nut * omega_axis
-        elif angle_error > angle_limits[1]:
-            torque_mag = kt * (angle_error - angle_limits[1]) - nut * omega_axis
-        else:
-            torque_mag = 0.0
-
-        # The opposite torques will be applied to system one and two after rotating the torques into the local frame
-        system_one_external_torques[..., index_one] -= torque_mag*system_one_director[...,0] @ rotation_axis.reshape((3,1))
-        system_two_external_torques[..., index_two] += torque_mag*system_two_director[...,0] @ rotation_axis.reshape((3,1))
 
 class AbsoluteAngularMotionLimits(NoForces):
+    
     def __init__(self,
                 kt,
                 nut,
@@ -179,32 +160,26 @@ class AbsoluteAngularMotionLimits(NoForces):
         assert rotation_axes.shape[1] == self.N, "rotation axes must have shape (3,N)"
         self.rotation_axes = rotation_axes
         self.constrained_director_idx =constrained_director_idx
+
     
-    def apply_forces(self, system, time) -> None:
+    def apply_forces(self = None, system = None, time = None):
         for i in range(self.N):
             idx = self.constrained_director_idx[i]
-            current_director = system.director_collection[...,idx]
-            dev_rot = current_director.T @ self.rest_directors[...,i]
-
-            # implementation using custom _inv_rotate compiled with numba
-            rot_vec = _inv_rotate(np.dstack([np.eye(3), dev_rot.T])).squeeze()
-
-            # rotate rotation vector into inertial frame
+            current_director = system.director_collection[..., idx]
+            dev_rot = current_director.T @ self.rest_directors[..., i]
+            rot_vec = _inv_rotate(np.dstack([
+                np.eye(3),
+                dev_rot.T])).squeeze()
             rot_vec_inertial_frame = current_director.T @ rot_vec
-
-            # first convert to inertial frame, then take differences
-            dev_omega = - current_director.T @ system.omega_collection[...,idx]
-
-            # we compute the constraining torque using a rotational spring - damper system in the inertial frame
-            angle_error = np.dot(rot_vec_inertial_frame,self.rotation_axes[...,i])
-            # print(angle_error*180/np.pi)
-            omega_axis = np.dot(dev_omega,self.rotation_axes[...,i])
-            if angle_error < self.angle_limits[0,i]:
+            dev_omega = -(current_director.T) @ system.omega_collection[..., idx]
+            angle_error = np.dot(rot_vec_inertial_frame, self.rotation_axes[..., i])
+            omega_axis = np.dot(dev_omega, self.rotation_axes[..., i])
+            if angle_error < self.angle_limits[0, i]:
                 torque_mag = self.kt * (angle_error - self.angle_limits[0]) - self.nut * omega_axis
-            elif angle_error > self.angle_limits[1,i]:
+            elif angle_error > self.angle_limits[1, i]:
                 torque_mag = self.kt * (angle_error - self.angle_limits[1]) - self.nut * omega_axis
             else:
                 torque_mag = 0
+            system.external_torques[..., idx] -= torque_mag * system.director_collection[..., idx] @ self.rotation_axes[..., i]
 
-            # The opposite torques will be applied to system one and two after rotating the torques into the local frame
-            system.external_torques[..., idx] -= torque_mag*system.director_collection[...,idx] @ self.rotation_axes[...,i]
+

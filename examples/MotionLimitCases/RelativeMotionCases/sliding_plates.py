@@ -2,7 +2,7 @@ import numpy as np
 import os
 from elastica import *
 from mesh_pyelastica import (
-    RelativeLinearMotionConnection,
+    RelativeLinearMotionLimits,
     DynamicMeshCallBack,
     GeneralRigidBody,
 )
@@ -49,7 +49,7 @@ if __name__ == "__main__":
 
     # constrain relative motion
     relative_motion_sim.connect(top_plate,bottom_plate,(0,),(0,)).using(
-        RelativeLinearMotionConnection,
+        RelativeLinearMotionLimits,
         k=1e4,
         nu=1e3,
         translation_limits = np.array([[-half_length,-half_length,-half_length],[half_length,half_length,half_length]]), #plates can at most be 1 half length away from each other
