@@ -255,7 +255,10 @@ class RodGeneralSurfaceContact(NoContact, SDFCoordinateTransform):
             system_one.position_collection
         )
         if self.searcher.count % self.searcher.n_iterations_per_search == 0:
-            (self.position_idx_array, self.face_idx_array,) = self.searcher.search(
+            (
+                self.position_idx_array,
+                self.face_idx_array,
+            ) = self.searcher.search(
                 face_centers=system_two.face_centers,
                 element_position=self.element_position,
             )
@@ -1122,9 +1125,9 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(RodGeneralSurfaceContact):
         )
         # If rod element does not have any contact with plane, plane cannot apply friction
         # force on the element. Thus lets set plane static friction force to 0.0 for the no contact points.
-        static_friction_force_along_rolling_direction_contacts[
-            ..., no_contact_idx
-        ] = 0.0
+        static_friction_force_along_rolling_direction_contacts[..., no_contact_idx] = (
+            0.0
+        )
 
         static_rolling_torque_contacts = _batch_matvec(
             director_collection,

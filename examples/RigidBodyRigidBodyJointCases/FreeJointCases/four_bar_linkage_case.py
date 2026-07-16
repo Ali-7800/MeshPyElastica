@@ -57,12 +57,7 @@ if __name__ == "__main__":
 
     # rocker
     theta_rocker = -np.arctan(crank_length / ground_length) + np.arccos(
-        (
-            coupler_length**2
-            - ground_length**2
-            - rocker_length**2
-            - crank_length**2
-        )
+        (coupler_length**2 - ground_length**2 - rocker_length**2 - crank_length**2)
         / (2 * rocker_length * np.sqrt(ground_length**2 + crank_length**2))
     )
     rocker_director = np.array(

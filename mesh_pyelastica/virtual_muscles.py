@@ -64,7 +64,7 @@ def _compute_force(
         active_force(current_muscle_length - current_rest_length),
         activation_value,
     )
-    (start_direction, end_direction) = _compute_force_directions(control_points)
+    start_direction, end_direction = _compute_force_directions(control_points)
     return (
         current_muscle_length,
         current_force_magnitude,
@@ -228,7 +228,7 @@ class VirtualMuscle:
         current_force_magnitude = self.forcing_function(
             current_muscle_length - current_rest_length, activation_value
         )
-        (start_direction, end_direction) = self.compute_force_directions(control_points)
+        start_direction, end_direction = self.compute_force_directions(control_points)
         return (
             current_muscle_length,
             current_force_magnitude,
@@ -241,9 +241,7 @@ class VirtualMuscle:
         return _compute_radial_distance(control_points)
 
     def compute_contact_force(self, control_points, contact_k, cavity_radius):
-        (radial_distance, unit_radial_vec) = self.compute_radial_distance(
-            control_points
-        )
+        radial_distance, unit_radial_vec = self.compute_radial_distance(control_points)
         return (
             contact_k * np.minimum(cavity_radius - radial_distance, 0) * unit_radial_vec
         )

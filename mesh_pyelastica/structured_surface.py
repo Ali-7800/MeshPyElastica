@@ -97,9 +97,9 @@ class TubeSystem(GeneralSurface):
             cells[:, 1] = connectivity[:, 0]
             cells[:, 2] = connectivity[:, 1]
         poly.lines = cells
-        poly[
-            "scalars"
-        ] = radii  # this does the coloring, change if you want 1 color, for now removing it causes an error
+        poly["scalars"] = (
+            radii  # this does the coloring, change if you want 1 color, for now removing it causes an error
+        )
         min_radius = float(np.min(radii))
         max_radius = float(np.max(radii))
         if min_radius <= 0.0:

@@ -155,12 +155,12 @@ class RodRodHoleContact(NoContact):
             damping_force = nu * (contact_points_velocity - system_one_element_velocity)
 
             total_force = elastic_force + damping_force
-            total_force[
-                ..., elements_outside_hole_idx
-            ] = 0.0  # elements outside hole have no force applied on them
-            total_force[
-                ..., no_penetration_idx
-            ] = 0.0  # elements not penetrating the hole have no force applied on them
+            total_force[..., elements_outside_hole_idx] = (
+                0.0  # elements outside hole have no force applied on them
+            )
+            total_force[..., no_penetration_idx] = (
+                0.0  # elements not penetrating the hole have no force applied on them
+            )
             _elements_to_nodes_inplace(total_force, system_one_external_forces)
             system_two_external_forces[:, 0] += np.sum(-total_force, axis=1)
             system_two_external_torques[:, 0] += system_two_director_collection[

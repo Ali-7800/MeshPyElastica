@@ -68,9 +68,7 @@ if __name__ == "__main__":
     mu = 0.3  # kinetic friction coefficient
     g = 9.81  # gravity
     omega_0 = 2 * np.pi / final_time  # rotation speed = 1 revolution during simulation
-    boundary_radius = (
-        mu * g / omega_0**2
-    )  # slip-stick boundary mu*m*g = m*R*omega_0^2
+    boundary_radius = mu * g / omega_0**2  # slip-stick boundary mu*m*g = m*R*omega_0^2
 
     inside_cylinder = GeneralRigidBody(
         position=(boundary_radius - 1.5) * direction,

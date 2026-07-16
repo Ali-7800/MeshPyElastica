@@ -174,12 +174,12 @@ class RodRigidBodyCircularHoleContact(NoContact):
         )
 
         total_force = elastic_force + damping_force
-        total_force[
-            ..., elements_outside_hole_idx
-        ] = 0.0  # elements outside hole have no force applied on them
-        total_force[
-            ..., no_penetration_idx
-        ] = 0.0  # elements not penetrating the hole have no force applied on them
+        total_force[..., elements_outside_hole_idx] = (
+            0.0  # elements outside hole have no force applied on them
+        )
+        total_force[..., no_penetration_idx] = (
+            0.0  # elements not penetrating the hole have no force applied on them
+        )
         _elements_to_nodes_inplace(total_force, system_one_external_forces)
         system_two_external_forces[:, 0] += np.sum(-total_force, axis=1)
         system_two_external_torques[:, 0] += system_two_director @ np.sum(
@@ -350,15 +350,15 @@ class RodRigidBodyCircularPathHoleContact(NoContact):
             )
 
             total_force = elastic_force + damping_force
-            total_force[
-                ..., elements_outside_hole_idx
-            ] = 0.0  # elements outside hole have no force applied on them
-            total_force[
-                ..., no_penetration_idx
-            ] = 0.0  # elements not penetrating the hole have no force applied on them
-            total_force[
-                ..., deep_penetration_idx
-            ] = 0.0  # elements penetrating the hole very far away should have no force applied on them
+            total_force[..., elements_outside_hole_idx] = (
+                0.0  # elements outside hole have no force applied on them
+            )
+            total_force[..., no_penetration_idx] = (
+                0.0  # elements not penetrating the hole have no force applied on them
+            )
+            total_force[..., deep_penetration_idx] = (
+                0.0  # elements penetrating the hole very far away should have no force applied on them
+            )
             _elements_to_nodes_inplace(total_force, system_one_external_forces)
             system_two_external_forces[:, 0] += np.sum(-total_force, axis=1)
             system_two_external_torques[:, 0] += system_two_director @ np.sum(
@@ -618,9 +618,9 @@ class RodRigidBodyQuadrilateralHoleContact(NoContact):
         total_force = elastic_force + damping_force
 
         total_force = elastic_force  # should add damping force
-        total_force[
-            ..., elements_outside_hole_idx
-        ] = 0.0  # elements outside hole have no force applied on them
+        total_force[..., elements_outside_hole_idx] = (
+            0.0  # elements outside hole have no force applied on them
+        )
         _elements_to_nodes_inplace(total_force, system_one_external_forces)
         system_two_external_forces[:, 0] += np.sum(-total_force, axis=1)
         system_two_external_torques[:, 0] += system_two_director @ np.sum(

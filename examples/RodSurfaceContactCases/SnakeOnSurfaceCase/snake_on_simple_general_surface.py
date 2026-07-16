@@ -256,15 +256,16 @@ if __name__ == "__main__":
 
     if "grid" in method:
         loaded_grid = Grid.load("snake_surface_grid.dat")
+
         # highlight faces in grid with red
         def highlight_indices(t):
             _, face_idx_array, _ = loaded_grid.find_faces(
                 position_collection=snake_position(t)
             )
             indices = np.zeros(general_surface.n_faces, dtype=np.int64)
-            indices[
-                np.unique(face_idx_array)
-            ] = 1  # if face is in face_idx_array then it will be highlighted
+            indices[np.unique(face_idx_array)] = (
+                1  # if face is in face_idx_array then it will be highlighted
+            )
             return indices
 
         scene_surface.face_color.indices = highlight_indices
@@ -281,9 +282,9 @@ if __name__ == "__main__":
                 face_centers=general_surface.face_centers,
             )
             indices = np.zeros(general_surface.n_faces, dtype=np.int64)
-            indices[
-                np.unique(face_idx_array)
-            ] = 1  # if face is in face_idx_array then it will be highlighted
+            indices[np.unique(face_idx_array)] = (
+                1  # if face is in face_idx_array then it will be highlighted
+            )
             return indices
 
         scene_surface.face_color.indices = highlight_indices
