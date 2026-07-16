@@ -13,8 +13,6 @@
 
 Learn more about Cosserat rod theory and the Elastica framework at **https://www.cosseratrods.org/**.
 
----
-
 # Installation
 
 ## Prerequisites
@@ -24,8 +22,6 @@ MeshPyElastica uses **uv** for dependency management.
 Install **uv** by following the official installation guide:
 
 https://docs.astral.sh/uv/getting-started/installation/
-
----
 
 ## Rendering the Examples
 
@@ -47,8 +43,6 @@ SVT generates POV-Ray scene files and invokes `povray` to render each frame. Ins
 
 > Any POV-Ray version **3.6 or newer** is supported.
 
----
-
 ### FFmpeg
 
 After rendering individual frames, SVT uses FFmpeg to assemble them into a video. Install FFmpeg and ensure it is available on your system `PATH`.
@@ -58,8 +52,6 @@ After rendering individual frames, SVT uses FFmpeg to assemble them into a video
 | Debian / Ubuntu | `sudo apt install ffmpeg` |
 | macOS | `brew install ffmpeg` |
 | Windows | Download from https://ffmpeg.org/download.html or https://www.gyan.dev/ffmpeg/builds/ and add the `bin` directory to your `PATH`. |
-
----
 
 You are also free to modify the examples to use your preferred visualization or rendering software.
 
@@ -80,8 +72,6 @@ Run scripts using:
 ```bash
 uv run python my_script.py
 ```
-
----
 
 # License
 
