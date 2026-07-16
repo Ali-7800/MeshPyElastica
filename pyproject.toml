@@ -1,50 +1,60 @@
-# Poetry pyproject.toml: https://python-poetry.org/docs/pyproject/
 [build-system]
-requires = ["poetry_core>=1.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
-[tool.poetry]
+[project]
 name = "mesh_pyelastica"
 version = "0.0.1"
 description = "Python software for simulating Cosserat rods with 3D mesh based objects."
 readme = "README.md"
-authors = ["Ali Albazroun <aia@illinois.edu>"]
-license = "MIT"
-repository = "https://github.com/Ali-7800/MeshPyElastica"
-keywords = ["python", "simulation", "elastica", "cosserat-rod", "mesh"]
+requires-python = ">=3.10"
+license = { text = "MIT" }
 
-# ...
-packages = [
-    { include = "mesh_pyelastica" }
+authors = [
+    { name = "Ali Albazroun", email = "aia@illinois.edu" },
 ]
 
-[tool.poetry.dependencies]
-python = ">=3.10,<3.12"
-pyelastica = "^0.3"
-numpy = "^1.19.2"
-numba = "^0.57.1"
-pyvista = "^0.47.1"
-vtk = "<9.4.0"
-svt = { git = "git@github.com:Ali-7800/SVT.git", branch = "main", optional = true}
-
-[tool.poetry.group.dev.dependencies]
-black = "^22.3.0"
-pytest = "^7.1.2"
-scikit-image = "^0.25.2"
-coverage = "^6.3.3"
-pytest-html = "^3.1.1"
-pytest-cov = "^3.0.0"
-flake8 = "^3.8"
-pre-commit = "^2.19.0"
-autoflake8 = "^0.3"
-
-[tool.poetry.extras]
-examples = [
-  "svt",
+keywords = [
+    "python",
+    "simulation",
+    "elastica",
+    "cosserat-rod",
+    "mesh",
 ]
+
+dependencies = [
+    "pyelastica>=1.0",
+    "numpy>=1.19.2,<2.0",
+    "numba>=0.57.1,<0.58",
+    "pyvista>=0.47.1,<0.48",
+    "vtk<9.4.0",
+    "svt",
+]
+
+[dependency-groups]
+dev = [
+    "black>=22.3.0,<23",
+    "pytest>=7.1.2,<8",
+    "scikit-image>=0.25.2,<0.26",
+    "coverage>=6.3.3,<7",
+    "pytest-html>=3.1.1,<4",
+    "pytest-cov>=3.0.0,<4",
+    "flake8>=3.8,<4",
+    "pre-commit>=2.19.0,<3",
+    "autoflake8>=0.3,<0.4",
+    "autoflake>=1.7.8",
+]
+
+[tool.uv.sources]
+svt = { git = "https://github.com/Ali-7800/SVT.git", branch = "main" }
+
+[tool.hatch.build.targets.wheel]
+packages = ["mesh_pyelastica"]
+
+[project.urls]
+Repository = "https://github.com/Ali-7800/MeshPyElastica"
 
 [tool.black]
-# https://github.com/psf/black
 target-version = ["py38"]
 line-length = 88
 color = true
@@ -66,6 +76,14 @@ exclude = '''
 '''
 
 [tool.pytest.ini_options]
-# https://docs.pytest.org/en/6.2.x/customize.html#pyproject-toml
-# Directories that are not visited by pytest collector:
-norecursedirs =["hooks", "*.egg", ".eggs", "dist", "build", "docs", ".tox", ".git", "__pycache__"]
+norecursedirs = [
+    "hooks",
+    "*.egg",
+    ".eggs",
+    "dist",
+    "build",
+    "docs",
+    ".tox",
+    ".git",
+    "__pycache__",
+]

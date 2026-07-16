@@ -1,39 +1,88 @@
-<div align='center'> <h1> MeshPyElastica </h1> </div>
+<div align="center">
 
-MeshPyElastica is an *open-source* project for simulating Cosserat rods interacting with 3D triangular mesh based environments and objects, and is an extension of [PyElastica](https://github.com/GazzolaLab/PyElastica).
+# MeshPyElastica
 
-![sand_and_gravel](https://github.com/user-attachments/assets/29e71521-7cf7-492a-8251-fbb1b2986c37)
-![stomach](https://github.com/user-attachments/assets/8e1d4c9c-e3be-4449-a7fb-2457796c6a22)
+**MeshPyElastica** is an **open-source** extension of [PyElastica](https://github.com/GazzolaLab/PyElastica) for simulating **Cosserat rods** interacting with **3D triangular mesh-based environments and rigid bodies**.
 
-Visit [cosseratrods.org](https://www.cosseratrods.org/) to learn more about Elastica and Cosserat rod theory.
+</div>
 
-## Installation
-1. Clone!
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/29e71521-7cf7-492a-8251-fbb1b2986c37" width="48%">
+  <img src="https://github.com/user-attachments/assets/8e1d4c9c-e3be-4449-a7fb-2457796c6a22" width="48%">
+</p>
 
-First **create the fork repository and clone** to your local machine.
+Learn more about Cosserat rod theory and the Elastica framework at **https://www.cosseratrods.org/**.
 
-2. Virtual python workspace: `conda`, `pyenv`, or `venv`.
+---
 
-We recommend using python version above 3.10.0.
+# Installation
+
+## Prerequisites
+
+MeshPyElastica uses **uv** for dependency management.
+
+Install **uv** by following the official installation guide:
+
+https://docs.astral.sh/uv/getting-started/installation/
+
+---
+
+## Rendering the Examples
+
+The provided examples use **SVT** for visualization and rendering:
+
+https://github.com/Ali-7800/SVT
+
+To render the examples, install the following external programs.
+
+### POV-Ray
+
+SVT generates POV-Ray scene files and invokes `povray` to render each frame. Install POV-Ray and ensure it is available on your system `PATH`.
+
+| Platform | Installation |
+|----------|--------------|
+| Debian / Ubuntu | `sudo apt install povray` |
+| macOS | `brew install povray` |
+| Windows | Download from https://www.povray.org/download/ |
+
+> Any POV-Ray version **3.6 or newer** is supported.
+
+---
+
+### FFmpeg
+
+After rendering individual frames, SVT uses FFmpeg to assemble them into a video. Install FFmpeg and ensure it is available on your system `PATH`.
+
+| Platform | Installation |
+|----------|--------------|
+| Debian / Ubuntu | `sudo apt install ffmpeg` |
+| macOS | `brew install ffmpeg` |
+| Windows | Download from https://ffmpeg.org/download.html or https://www.gyan.dev/ffmpeg/builds/ and add the `bin` directory to your `PATH`. |
+
+---
+
+You are also free to modify the examples to use your preferred visualization or rendering software.
+
+# Installation
+
+Clone the repository and install all dependencies:
 
 ```bash
-conda create --name mesh-pyelastica
-conda activate mesh-pyelastica
-conda install python==3.10
+git clone https://github.com/Ali-7800/MeshPyElastica.git
+cd MeshPyElastica
+uv sync
 ```
 
-3. Setup [`poetry`](https://python-poetry.org) and `dependencies`!
+This creates a local `.venv` managed by **uv** and installs MeshPyElastica together with all required dependencies.
+
+Run scripts using:
 
 ```bash
-make poetry-download
-make install
-make pre-commit-install
+uv run python my_script.py
 ```
 
-If you are planning to contribute to the examples,
-extra dependencies can be installed using `make install_examples_dependencies`.
+---
 
-For plotting videos, ffmpeg has to be installed:
-```bash
-$ conda install -c conda-forge ffmpeg
-```
+# License
+
+**TBD**
