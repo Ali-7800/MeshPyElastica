@@ -2,12 +2,18 @@ import numpy as np
 import os
 from elastica import *
 from mesh_pyelastica import (
-    RelativeAngularMotionLimits
+    RelativeAngularMotionLimits,
+    SceneRod,
 )
-from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
+from svt import Scene
+from collections import defaultdict
 
-class RelativeRotationCase(BaseSystemCollection, Connections, Forcing, CallBacks, Damping,Constraints,Contact):
+
+class RelativeRotationCase(
+    BaseSystemCollection, Connections, Forcing, CallBacks, Damping, Constraints, Contact
+):
     pass
+
 
 def plot_rod_with_angles(
     points,
@@ -29,6 +35,7 @@ def plot_rod_with_angles(
     """
     import matplotlib.pyplot as plt
     from matplotlib.patches import Arc
+
     points = np.asarray(points, dtype=float)
 
     fig, ax = plt.subplots(figsize=(8, 6))
@@ -39,9 +46,9 @@ def plot_rod_with_angles(
     ax.plot(
         points[:, 0],
         points[:, 1],
-        '-o',
+        "-o",
         lw=4,
-        color='dodgerblue',
+        color="dodgerblue",
         markersize=6,
         zorder=3,
     )
@@ -77,8 +84,8 @@ def plot_rod_with_angles(
         ax.plot(
             [p_curr[0], ext_end[0]],
             [p_curr[1], ext_end[1]],
-            '--',
-            color='gray',
+            "--",
+            color="gray",
             lw=1.2,
             zorder=2,
         )
@@ -103,7 +110,7 @@ def plot_rod_with_angles(
             theta1=arc_theta1 % 360,
             theta2=arc_theta2 % 360,
             lw=1.5,
-            color='crimson',
+            color="crimson",
             zorder=4,
         )
         ax.add_patch(arc)
@@ -115,20 +122,22 @@ def plot_rod_with_angles(
         else:
             mid_angle = np.radians(ang_ext - abs_defl / 2)
 
-        label_pos = p_curr + 1.6 * angle_radius * np.array([
-            np.cos(mid_angle),
-            np.sin(mid_angle),
-        ])
+        label_pos = p_curr + 1.6 * angle_radius * np.array(
+            [
+                np.cos(mid_angle),
+                np.sin(mid_angle),
+            ]
+        )
 
         sign_str = "+" if deflection > 0 else ""
         ax.text(
             label_pos[0],
             label_pos[1],
-            rf'$\theta_{i}={sign_str}{deflection:.1f}°$',
+            rf"$\theta_{i}={sign_str}{deflection:.1f}°$",
             fontsize=10,
-            ha='center',
-            va='center',
-            color='crimson',
+            ha="center",
+            va="center",
+            color="crimson",
         )
 
     # ----------------------------------------------------------------
@@ -146,40 +155,45 @@ def plot_rod_with_angles(
             theta1=0,
             theta2=theta_deg % 360,
             lw=1.5,
-            color='black',
+            color="black",
             zorder=4,
         )
         ax.add_patch(arc0)
 
         mid0 = np.radians(theta_deg / 2)
         lp = points[0] + 1.5 * angle_radius * np.array([np.cos(mid0), np.sin(mid0)])
-        ax.text(lp[0], lp[1], rf'$\theta_0={theta_deg:.1f}°$', fontsize=10, color='black')
+        ax.text(
+            lp[0], lp[1], rf"$\theta_0={theta_deg:.1f}°$", fontsize=10, color="black"
+        )
 
     # ----------------------------------------------------------------
     # Axes
     # ----------------------------------------------------------------
-    ax.axhline(0, color='black', lw=0.8)
-    ax.axvline(0, color='black', lw=0.8)
-    ax.set_aspect('equal')
+    ax.axhline(0, color="black", lw=0.8)
+    ax.axvline(0, color="black", lw=0.8)
+    ax.set_aspect("equal")
     ax.set_xlabel("x")
     ax.set_ylabel("y")
-    ax.spines['top'].set_visible(False)
-    ax.spines['right'].set_visible(False)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
 
     plt.tight_layout()
-    plt.savefig(save_path, dpi=dpi, bbox_inches='tight', transparent=False)
+    plt.savefig(save_path, dpi=dpi, bbox_inches="tight", transparent=False)
     print(f"Saved image to: {save_path}")
 
 
 class TipCurlingForce(NoForces):
-    def __init__(self,force_in_local_frame):
+    def __init__(self, force_in_local_frame):
         self.force_in_local_frame = force_in_local_frame
-    
+
     def apply_forces(self, system, time) -> None:
-        force_global_frame = system.director_collection[...,-1].T@self.force_in_local_frame
-        #add force to element
-        system.external_forces[:,-1] += 0.5*force_global_frame
-        system.external_forces[:,-2] += 0.5*force_global_frame
+        force_global_frame = (
+            system.director_collection[..., -1].T @ self.force_in_local_frame
+        )
+        # add force to element
+        system.external_forces[:, -1] += 0.5 * force_global_frame
+        system.external_forces[:, -2] += 0.5 * force_global_frame
+
 
 if __name__ == "__main__":
     relative_rotation_sim = RelativeRotationCase()
@@ -217,7 +231,7 @@ if __name__ == "__main__":
         base_radius,
         density,
         youngs_modulus=E,
-        shear_modulus = 1e2*E, #unshearable so directors match tangents
+        shear_modulus=1e2 * E,  # unshearable so directors match tangents
     )
     relative_rotation_sim.append(rod)
 
@@ -228,26 +242,25 @@ if __name__ == "__main__":
         time_step=dt,
     )
 
-    relative_rotation_sim.connect(rod,rod,np.arange(0,n_elem-1),np.arange(1,n_elem)).using(
+    relative_rotation_sim.connect(
+        rod, rod, np.arange(0, n_elem - 1), np.arange(1, n_elem)
+    ).using(
         RelativeAngularMotionLimits,
         kt=1e5,
         nut=1e2,
-        rotation_axis = np.array([0,0,1]),
-        angle_limits=np.array([-np.pi/4,np.pi/4]),
+        rotation_axis=np.array([0, 0, 1]),
+        angle_limits=np.array([-np.pi / 4, np.pi / 4]),
     )
 
     relative_rotation_sim.add_forcing_to(rod).using(
         TipCurlingForce,
-        force_in_local_frame = rod.director_collection[...,-1]@(1e1*normal),
+        force_in_local_frame=rod.director_collection[..., -1] @ (1e1 * normal),
     )
 
-    #constrain rod base
+    # constrain rod base
     relative_rotation_sim.constrain(rod).using(
-        FixedConstraint,
-        constrained_position_idx=(0,),
-        constrained_director_idx=(0,)
+        FixedConstraint, constrained_position_idx=(0,), constrained_director_idx=(0,)
     )
-
 
     # Add callback functions for plotting position of the rod later on
     class RodCallBack(CallBackBaseClass):
@@ -285,38 +298,26 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, relative_rotation_sim, final_time, total_steps)
 
-    t = np.array(rod_post_processing_dict["time"]) 
+    t = np.array(rod_post_processing_dict["time"])
 
     plot_rod_with_angles(
-    np.array(rod_post_processing_dict["position"][-1])[:2].T,
-    angle_radius=0.15,
-    save_path="rod_angles.png",
-    dpi=300,
+        np.array(rod_post_processing_dict["position"][-1])[:2].T,
+        angle_radius=0.15,
+        save_path="rod_angles.png",
+        dpi=300,
     )
 
-    datafile = PovraySceneDataFile(
-        "rod_relative_rotation", times=t
-    )
+    scene = Scene(rendering_fps, transparent_background=True)
+
     # add rod data
-    datafile.add_rod_group("rod", [rod_post_processing_dict])
-
-    # create new scene
-    class rodAppearence(DefaultAppearence):
-        def __init__(self) -> None:
-            DefaultAppearence.__init__(self)
-
-        def rod_groups(self,name,frame):
-            if name == "rod":
-                return 0.45,0.39,1,0
-
-    scene = PovrayScene(FPS=20, appearence=rodAppearence())
+    scene.append(SceneRod("rod", rod_post_processing_dict))
 
     # Add camera
-    location = [0, -base_length/2, -5*base_length]
+    location = [0, -base_length / 2, -5 * base_length]
     camera_id = scene.add_camera(
         location=location,
         angle=30,
-        look_at=[0.0, -base_length/2, 0.0],
+        look_at=[0.0, -base_length / 2, 0.0],
         sky=[0, 1, 0],
         name="",
     )
@@ -328,12 +329,10 @@ if __name__ == "__main__":
         color=[1, 1, 1],
     )
 
-    # add simulation objects to scene
-    scene.add_simulation_data(data=datafile.data_dict())
-
     # render scene
     scene.render_video(
         output_images_directory="data",
         rendering_name="rod_relative_rotation",
+        final_time=final_time,
         multiprocessing_flag=True,
     )

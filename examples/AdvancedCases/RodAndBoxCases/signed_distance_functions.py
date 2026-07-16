@@ -19,14 +19,14 @@ def sdf_box_with_grad(x, y, z, b):
     qy = np.maximum(py, 0.0)
     qz = np.maximum(pz, 0.0)
 
-    d_out = np.sqrt(qx*qx + qy*qy + qz*qz)
-    d_in  = np.minimum(np.maximum(np.maximum(px, py), pz), 0.0)
+    d_out = np.sqrt(qx * qx + qy * qy + qz * qz)
+    d_in = np.minimum(np.maximum(np.maximum(px, py), pz), 0.0)
     d = d_out + d_in
 
     # gradient
-    gx = np.zeros_like(d)
-    gy = np.zeros_like(d)
-    gz = np.zeros_like(d)
+    gx = np.zeros_like(d, dtype=np.float64)
+    gy = np.zeros_like(d, dtype=np.float64)
+    gz = np.zeros_like(d, dtype=np.float64)
 
     outside = d_out > 0
 
@@ -73,12 +73,13 @@ def sdf_box_with_grad(x, y, z, b):
 
     return d, gx, gy, gz
 
+
 @njit(cache=True)
 def sdf_hollow_box_with_grad(x, y, z, b_outer, thickness):
     b_inner = b_outer - thickness
 
     d_out, gx_o, gy_o, gz_o = sdf_box_with_grad(x, y, z, b_outer)
-    d_in,  gx_i, gy_i, gz_i = sdf_box_with_grad(x, y, z, b_inner)
+    d_in, gx_i, gy_i, gz_i = sdf_box_with_grad(x, y, z, b_inner)
 
     use_outer = d_out > -d_in
 
@@ -89,6 +90,7 @@ def sdf_hollow_box_with_grad(x, y, z, b_outer, thickness):
     gz = np.where(use_outer, gz_o, -gz_i)
 
     return d, gx, gy, gz
+
 
 @njit(cache=True)
 def sdf_square_hole_on_side_with_grad(x, y, z, x_face, h, depth, offset):
@@ -111,26 +113,19 @@ def sdf_square_hole_on_side_with_grad(x, y, z, x_face, h, depth, offset):
     b_cut_y = h[0]
     b_cut_z = h[1]
 
-    return sdf_box_with_grad(
-        x_loc, y_loc, z_loc,
-        np.array([b_cut_x, b_cut_y, b_cut_z])
-    )
+    return sdf_box_with_grad(x_loc, y_loc, z_loc, np.array([b_cut_x, b_cut_y, b_cut_z]))
 
-def sdf_hollow_box_with_side_hole_with_grad(
-    b_outer, thickness,
-    h, depth,
-    offset
-):  
+
+def sdf_hollow_box_with_side_hole_with_grad(b_outer, thickness, h, depth, offset):
     @njit(cache=True)
-    def sdf(x,y,z):
-        d_shell, gx_s, gy_s, gz_s = sdf_hollow_box_with_grad(x, y, z, b_outer, thickness)
+    def sdf(x, y, z):
+        d_shell, gx_s, gy_s, gz_s = sdf_hollow_box_with_grad(
+            x, y, z, b_outer, thickness
+        )
 
         x_face = b_outer[0]
         d_hole, gx_h, gy_h, gz_h = sdf_square_hole_on_side_with_grad(
-            x, y, z,
-            x_face,
-            h, depth,
-            offset
+            x, y, z, x_face, h, depth, offset
         )
 
         use_shell = d_shell > -d_hole
@@ -141,14 +136,14 @@ def sdf_hollow_box_with_side_hole_with_grad(
         gz = np.where(use_shell, gz_s, -gz_h)
 
         return d, np.vstack((gx, gy, gz))
+
     return sdf
 
+
 class HollowBoxWithSquareHoleSDF(SDF):
-    def __init__(self,
-                b_outer,
-                thickness,
-                h,
-                depth,
-                offset):
-        super().__init__(sdf_hollow_box_with_side_hole_with_grad(b_outer, thickness,h, depth,offset))
-    
+    def __init__(self, b_outer, thickness, h, depth, offset):
+        super().__init__(
+            sdf_hollow_box_with_side_hole_with_grad(
+                b_outer, thickness, h, depth, offset
+            )
+        )

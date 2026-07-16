@@ -6,13 +6,18 @@ from mesh_pyelastica import (
     grid_integrate,
     Grid,
     Searcher,
+    SceneStaticMesh,
+    SceneRod,
 )
 from surface_generation import generate_surface
-from svt import PovraySceneDataFile,PovrayScene,DefaultAppearence
+from collections import defaultdict
+from svt import Scene
+from svt import Cylinder as SceneCylinder
 
 
 class SnakeSurfaceCase(BaseSystemCollection, Contact, Forcing, CallBacks, Damping):
     pass
+
 
 """
 This example shows different methods of doing contact on a meshed surface:
@@ -24,7 +29,12 @@ This example shows different methods of doing contact on a meshed surface:
 Please choose one of these methods and run this example.
 """
 method = "center-radius-search"
-assert method in ["grid-load","grid-compute","element-wise-search","center-radius-search"],"Please choose on of the methods described above"
+assert method in [
+    "grid-load",
+    "grid-compute",
+    "element-wise-search",
+    "center-radius-search",
+], "Please choose on of the methods described above"
 
 
 if __name__ == "__main__":
@@ -43,7 +53,6 @@ if __name__ == "__main__":
     save_folder = os.path.join(current_path, "data")
     os.makedirs(save_folder, exist_ok=True)
 
-
     dt = 1e-4
     total_steps = int(final_time / dt)
     time_step = np.float64(final_time / total_steps)
@@ -56,8 +65,7 @@ if __name__ == "__main__":
     direction = np.array([1.0, 0.0, 0.0])
     normal = np.array([0.0, 1.0, 0.0])
     binormal = np.cross(direction, normal)
-    start = np.array([0.0, 0.0, 2*base_radius])
-
+    start = np.array([0.0, 0.0, 2 * base_radius])
 
     snake_rod = CosseratRod.straight_rod(
         n_elem,
@@ -104,7 +112,9 @@ if __name__ == "__main__":
         with_spline=True,
     )
 
-    general_surface = generate_surface() #using function defined before in surface_generation.py
+    general_surface = (
+        generate_surface()
+    )  # using function defined before in surface_generation.py
     snake_sim.append(general_surface)
 
     slip_velocity_tol = 1e-8
@@ -113,10 +123,10 @@ if __name__ == "__main__":
     kinetic_mu_array = np.array([mu, 1.5 * mu, 20.0 * mu])
 
     static_mu_array = 0.0 * np.array([mu, mu, mu])
-    
+
     if method == "grid-load":
-        #this method is recommended if multiple simulations on the same surface are expected
-        #since the grid computation takes some time and it will be unnecessary.
+        # this method is recommended if multiple simulations on the same surface are expected
+        # since the grid computation takes some time and it will be unnecessary.
         loaded_grid = Grid.load("snake_surface_grid.dat")
         snake_sim.detect_contact_between(snake_rod, general_surface).using(
             RodGeneralSurfaceContactWithAnisotropicFriction,
@@ -124,13 +134,13 @@ if __name__ == "__main__":
             nu=1e-1,
             gamma=0.1,
             method="grid",
-            grid = loaded_grid,
+            grid=loaded_grid,
             slip_velocity_tol=slip_velocity_tol,
             static_mu_array=static_mu_array,
             kinetic_mu_array=kinetic_mu_array,
         )
     elif method == "grid-compute":
-        #grid methods works for any surface, and it scales better with the number of mesh faces
+        # grid methods works for any surface, and it scales better with the number of mesh faces
         # but it might be slower than the search methods for smaller meshes or variable rod radius.
         snake_sim.detect_contact_between(snake_rod, general_surface).using(
             RodGeneralSurfaceContactWithAnisotropicFriction,
@@ -145,8 +155,10 @@ if __name__ == "__main__":
             kinetic_mu_array=kinetic_mu_array,
         )
     elif method == "element-wise-search":
-        #since the search is element-wise we give a search radius array for each element
-        search_radius = 10*np.sqrt((2*snake_rod.radius)**2+(snake_rod.lengths)**2)
+        # since the search is element-wise we give a search radius array for each element
+        search_radius = 10 * np.sqrt(
+            (2 * snake_rod.radius) ** 2 + (snake_rod.lengths) ** 2
+        )
         n_iterations_per_search = 1
         snake_sim.detect_contact_between(snake_rod, general_surface).using(
             RodGeneralSurfaceContactWithAnisotropicFriction,
@@ -155,15 +167,15 @@ if __name__ == "__main__":
             gamma=0.1,
             method="element-wise-search",
             search_radius=search_radius,
-            n_iterations_per_search = 1,
+            n_iterations_per_search=1,
             slip_velocity_tol=slip_velocity_tol,
             static_mu_array=static_mu_array,
             kinetic_mu_array=kinetic_mu_array,
         )
     else:
-        #since the search is center-radius we set the search radius to be larger than the
-        #snake length and search every 100 timesteps (100dt=1e-2)
-        search_radius = 0.7*base_length
+        # since the search is center-radius we set the search radius to be larger than the
+        # snake length and search every 100 timesteps (100dt=1e-2)
+        search_radius = 0.7 * base_length
         n_iterations_per_search = 100
         snake_sim.detect_contact_between(snake_rod, general_surface).using(
             RodGeneralSurfaceContactWithAnisotropicFriction,
@@ -172,12 +184,11 @@ if __name__ == "__main__":
             gamma=0.1,
             method="center-radius-search",
             search_radius=search_radius,
-            n_iterations_per_search = n_iterations_per_search,
+            n_iterations_per_search=n_iterations_per_search,
             slip_velocity_tol=slip_velocity_tol,
             static_mu_array=static_mu_array,
             kinetic_mu_array=kinetic_mu_array,
         )
-
 
     # Add callback functions for plotting position of the rod later on
     class RodCallBack(CallBackBaseClass):
@@ -192,10 +203,11 @@ if __name__ == "__main__":
             if current_step % self.every == 0:
                 self.callback_params["time"].append(time)
                 self.callback_params["step"].append(current_step)
-                self.callback_params["position"].append(system.position_collection.copy())
+                self.callback_params["position"].append(
+                    system.position_collection.copy()
+                )
                 self.callback_params["radius"].append(system.radius.copy())
                 return
-
 
     post_processing_dict = defaultdict(list)  # list which collected data will be append
     # set the diagnostics for rod and collect data
@@ -214,101 +226,109 @@ if __name__ == "__main__":
 
     # Rendering
     t = np.array(post_processing_dict["time"])
-    datafile = PovraySceneDataFile(
-        "snake", times=t
-    )
+    scene = Scene(rendering_fps, background_color=[1, 1, 1, 0])
     # add snake data
-    datafile.add_rod_group("Snake", [post_processing_dict])
+    scene_rod = SceneRod("Snake", post_processing_dict)
+    scene_rod.precision = 5
+    scene.append(scene_rod)
 
     # add surface mesh data
-    surface_vertices = defaultdict(list)
-    surface_vertices["vertices"] = np.stack(len(t)*(general_surface.vertices,),axis=0)
-    datafile.add_dynamic_mesh("Simple General Surface", general_surface,surface_vertices)
+    scene_surface = SceneStaticMesh("Simple General Surface", general_surface)
+    # will highlight contact relevant faces
+    scene_surface.face_color.list = np.array(
+        [[0.96, 0.86, 0.74, 0.1], [1, 0.71, 0.76, 0.1]]
+    ).T
+    scene_surface.finish.ambient = 0.20
+    scene_surface.finish.diffuse = 0.75
+    scene_surface.finish.specular = 0.20
+    scene_surface.finish.roughness = 0.35
+    scene_surface.finish.phong = 0
+    scene_surface.finish.reflection = 0
+    scene_surface.finish.crand = 0.08  # grainy sparkle — push higher (0.1-0.15) for
+    #   coarser/more visible grain, lower for fine dust
+    scene.append(scene_surface)
 
-    snake_position = post_processing_dict["position"]
+    from scipy import interpolate
+
+    snake_position = interpolate.interp1d(
+        t, np.array(post_processing_dict["position"]), axis=0
+    )
+
     if "grid" in method:
         loaded_grid = Grid.load("snake_surface_grid.dat")
-        def color_func(frame):
-            current_snake_position = snake_position[frame]
-            position_idx_array, face_idx_array, element_position = loaded_grid.find_faces(position_collection=current_snake_position)
-            def _color_func(face):
-                idx = 0
-                #highlight grid faces
-                if face in face_idx_array:
-                    idx = 1                    
-                return idx,[[0.96,0.86,0.74,0.1],[1,0.71,0.76,0.1]]
-            return _color_func
+        # highlight faces in grid with red
+        def highlight_indices(t):
+            _, face_idx_array, _ = loaded_grid.find_faces(
+                position_collection=snake_position(t)
+            )
+            indices = np.zeros(general_surface.n_faces, dtype=np.int64)
+            indices[
+                np.unique(face_idx_array)
+            ] = 1  # if face is in face_idx_array then it will be highlighted
+            return indices
+
+        scene_surface.face_color.indices = highlight_indices
     elif "search" in method:
-        searcher = Searcher(method.replace("-search", ""),search_radius)
+        searcher = Searcher(method.replace("-search", ""), search_radius)
         from elastica.contact_utils import (
             _node_to_element_position,
         )
-        def color_func(frame):
-            current_snake_position = _node_to_element_position(snake_position[frame])
-            position_idx_array, face_idx_array = searcher.search(element_position=current_snake_position,face_centers=general_surface.face_centers)
-            def _color_func(face):
-                idx = 0
-                #highlight search faces
-                if face in face_idx_array:
-                    idx = 1                    
-                return idx,[[0.96,0.86,0.74,0.1],[1,0.71,0.76,0.1]]
-            return _color_func
 
+        # highlight faces within search radius
+        def highlight_indices(t):
+            _, face_idx_array = searcher.search(
+                element_position=_node_to_element_position(snake_position(t)),
+                face_centers=general_surface.face_centers,
+            )
+            indices = np.zeros(general_surface.n_faces, dtype=np.int64)
+            indices[
+                np.unique(face_idx_array)
+            ] = 1  # if face is in face_idx_array then it will be highlighted
+            return indices
 
-    class SnakeOnSurfaceAppearence(DefaultAppearence):
-        def __init__(self) -> None:
-            super().__init__()
-        
-        def dynamic_mesh(self,name):
-            texture_path = None
-            normal_path = None
-            smooth_triangle = False
-            return texture_path,normal_path,color_func,smooth_triangle
-
-    # create new scene
-    scene = PovrayScene(
-        FPS=20,
-        appearence = SnakeOnSurfaceAppearence()
-    )
+        scene_surface.face_color.indices = highlight_indices
 
     if "grid" in method:
-        #render grid
-        n_grid = np.int64(np.ceil(loaded_grid.surface_scale/loaded_grid.size))
-        #add x grid lines
+        # render grid
+        n_grid = np.int64(np.ceil(loaded_grid.surface_scale / loaded_grid.size))
+        # add x grid lines
         for i in range(n_grid[0]):
-            current_x = loaded_grid.min_point[0] + i*loaded_grid.size
-            grid_line = {
-                "position":np.array([[current_x,loaded_grid.min_point[1],loaded_grid.min_point[2]],
-                                     [current_x,loaded_grid.min_point[1]+loaded_grid.surface_scale[1],loaded_grid.min_point[2]]]),
-                "radius":1e-3,
-            }
-            scene.add_cylinder(grid_line,lambda x:(0,0,0,0),static=True)
-        #add y grid lines
+            current_x = loaded_grid.min_point[0] + i * loaded_grid.size
+            grid_line = SceneCylinder(
+                "grid_line",
+                [current_x, loaded_grid.min_point[1], loaded_grid.min_point[2]],
+                [
+                    current_x,
+                    loaded_grid.min_point[1] + loaded_grid.surface_scale[1],
+                    loaded_grid.min_point[2],
+                ],
+                radius=1e-3,
+            )
+            grid_line.color = [0, 0, 0]
+            scene.append(grid_line)
+        # add y grid lines
         for i in range(n_grid[1]):
-            current_y = loaded_grid.min_point[1] + i*loaded_grid.size
-            grid_line = {
-                "position":np.array([[loaded_grid.min_point[0],current_y,loaded_grid.min_point[2]],
-                                     [loaded_grid.min_point[0]+loaded_grid.surface_scale[0],current_y,loaded_grid.min_point[2]]]),
-                "radius":1e-3,
-            }
-            scene.add_cylinder(grid_line,lambda x:(0,0,0,0),static=True)
-
-
-    # # Add side viewpoint
-    # side_location = [6.0, 12.0, 5.0]
-    # side_camera_id = scene.add_camera(
-    #     location=side_location,
-    #     angle=30,
-    #     look_at=[0.0, 0.0, 0.0],
-    #     sky=[0, 0, 1],
-    #     name="side",
-    # )
+            current_y = loaded_grid.min_point[1] + i * loaded_grid.size
+            grid_line = SceneCylinder(
+                "grid_line",
+                [loaded_grid.min_point[0], current_y, loaded_grid.min_point[2]],
+                [
+                    loaded_grid.min_point[0] + loaded_grid.surface_scale[0],
+                    current_y,
+                    loaded_grid.min_point[2],
+                ],
+                radius=1e-3,
+            )
+            grid_line.color = [0, 0, 0]
+            scene.append(grid_line)
 
     # Add top viewpoint
     top_camera_id = scene.add_camera(
-        location=lambda frame:(np.mean(snake_position[frame],axis=1)+np.array([0,0,5])),
+        location=lambda t: (
+            np.mean(snake_position(t), axis=1) + np.array([0, 0, 5])
+        ),  # moves with snake center
         angle=30,
-        look_at=lambda frame:np.mean(snake_position[frame],axis=1),
+        look_at=lambda t: np.mean(snake_position(t), axis=1),
         sky=[0, 0, -1],
         name="top",
     )
@@ -316,17 +336,14 @@ if __name__ == "__main__":
     # add sunlight
     scene.add_light(
         camera_id=top_camera_id,
-        location=lambda frame:(np.mean(snake_position[frame],axis=1)+np.array([0,0,5])),
+        location=np.array([5, 5, 10]),
         color=[0.8, 0.8, 0.8],
     )
-    
-    # add simulation objects to scene
-    scene.add_simulation_data(data=datafile.data_dict())
-
 
     # render scene
     scene.render_video(
         output_images_directory="data",
         rendering_name="snake_on_simple_general_surface_{0}_method".format(method),
         multiprocessing_flag=True,
+        final_time=final_time,
     )

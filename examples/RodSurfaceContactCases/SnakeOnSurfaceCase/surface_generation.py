@@ -14,6 +14,7 @@ the surface and the grid for the grid method of RodGeneralSurfaceContact.
 
 """
 
+
 def generate_surface():
     # Seed random numbers for reproducibility
     rng = np.random.default_rng(seed=0)
@@ -26,9 +27,20 @@ def generate_surface():
     A, a, b = -1, 2, 1
     zz = 0
     for i in range(100):
-        zz += 0.2*rng.random()*np.exp(-10*rng.random()*(((xx-(4*rng.random()-2))) ** 2.0 + ((yy-(4*rng.random()-2))) ** 2.0))
-    zz += 0.01*rng.uniform(size=zz.shape) #sprinkle some noise
-    zz -= zz[50,50] # translate so center point is at z=0
+        zz += (
+            0.2
+            * rng.random()
+            * np.exp(
+                -10
+                * rng.random()
+                * (
+                    ((xx - (4 * rng.random() - 2))) ** 2.0
+                    + ((yy - (4 * rng.random() - 2))) ** 2.0
+                )
+            )
+        )
+    zz += 0.01 * rng.uniform(size=zz.shape)  # sprinkle some noise
+    zz -= zz[50, 50]  # translate so center point is at z=0
 
     # Get the points as a 2D NumPy array (N by 3)
     points = np.c_[xx.reshape(-1), yy.reshape(-1), zz.reshape(-1)]
@@ -38,7 +50,7 @@ def generate_surface():
 
 
 if __name__ == "__main__":
-    #precompute grid
+    # precompute grid
     base_length = 0.35
     density = 1000
     n_elem = 50
@@ -68,9 +80,7 @@ if __name__ == "__main__":
     )
     surface = generate_surface()
     surface.visualize()
-    surface_grid = Grid(rod=snake_rod,
-                            surface=surface,
-                            grid_dimension=2,
-                            grid_axes=[0,1]
-                            )
+    surface_grid = Grid(
+        rod=snake_rod, surface=surface, grid_dimension=2, grid_axes=[0, 1]
+    )
     surface_grid.save_to("snake_surface_grid")

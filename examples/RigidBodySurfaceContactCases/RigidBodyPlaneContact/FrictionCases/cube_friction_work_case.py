@@ -3,13 +3,15 @@ import os
 from elastica import *
 import pyvista as pv
 from mesh_pyelastica import (
-    Geometry,
     DynamicMeshCallBack,
     GeneralRigidBody,
     GeneralRigidBodyPlaneContact,
+    SceneDynamicMesh,
 )
-from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
+import svt
+from collections import defaultdict
 import matplotlib.pyplot as plt
+
 
 class PlaneContactCase(BaseSystemCollection, Contact, Forcing, CallBacks, Damping):
     pass
@@ -38,16 +40,19 @@ if __name__ == "__main__":
 
     # create cube
     x0 = -10
-    cube = GeneralRigidBody(position = np.array([x0,0.0,1.0]),
-                                director=np.eye(3),
-                                density=1e1,
-                                mesh=pv.Box())
+    cube = GeneralRigidBody(
+        position=np.array([x0, 0.0, 1.0]),
+        director=np.eye(3),
+        density=1e1,
+        mesh=pv.Box(),
+    )
     contact_sim.append(cube)
 
-    #create plane below cube
+    # create plane below cube
+    normal = np.array([0.0, 0.0, 1.0])
     plane = Plane(
         np.array([0.0, 0.0, 0.0]),
-        np.array([0.0, 0.0, 1.0]),
+        normal,
     )
 
     contact_sim.append(plane)
@@ -69,7 +74,7 @@ if __name__ == "__main__":
     )  # start cube with some velocity to show friction effects
 
     # Add gravity to cube
-    g=9.81
+    g = 9.81
     contact_sim.add_forcing_to(cube).using(
         GravityForces, acc_gravity=-g * np.array([0.0, 0.0, 1.0])
     )
@@ -91,12 +96,16 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, contact_sim, final_time, total_steps)
 
-    #plot results
+    # plot results
     t = np.array(cube_post_processing_dict["time"])
     position_simulated = np.array(cube_post_processing_dict["position"])
-    final_position = x0+mu*cube.mass[0]**2*g/(2*gamma) + v0**2/(2*mu*g) #found by equating work due to frictional force with the initial kinetic energy
-    plt.plot(t,position_simulated[:,0,0],"-",label="Position")
-    plt.plot(t,final_position+np.zeros_like(t),"--",label="Analytical Final Position")
+    final_position = (
+        x0 + mu * cube.mass[0] ** 2 * g / (2 * gamma) + v0**2 / (2 * mu * g)
+    )  # found by equating work due to frictional force with the initial kinetic energy
+    plt.plot(t, position_simulated[:, 0, 0], "-", label="Position")
+    plt.plot(
+        t, final_position + np.zeros_like(t), "--", label="Analytical Final Position"
+    )
 
     plt.title("Cube Position vs Time")
     plt.grid()
@@ -106,48 +115,19 @@ if __name__ == "__main__":
     plt.savefig("plot.png", dpi=300)
     plt.show()
 
-    datafile = PovraySceneDataFile(
-        "cube_friction_work",
-        times=t,
-    )
-    # add cube simulation data
-    datafile.add_dynamic_mesh("cube", cube, cube_post_processing_dict)
+    scene = svt.Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    cube = SceneDynamicMesh("cube", cube, cube_post_processing_dict)
+    cube.transmit = 0.5
+    scene.append(cube)
 
-    #add ground plane
-    datafile.add_static_mesh("ground_plane",Geometry(mesh=pv.Box((-15, 15, -2, 2, -0.1, 0.1))))
-
-    # create new scene
-    class CubeAppearence(DefaultAppearence):
-        def __init__(self) -> None:
-            DefaultAppearence.__init__(self)
-
-        def dynamic_mesh(self,name):
-            texture_path = None
-            normal_path = None
-            if "cube" in name:
-                def color_func(frame):
-                    def _color_func(face):
-                        #transparent red mesh
-                        return 0,[[1,0,0,0.5]]
-                    return _color_func
-            smooth_triangle = False
-            return texture_path,normal_path,color_func,smooth_triangle
-
-        def static_mesh(self,name):
-            texture_path = None
-            normal_path = None
-            def color_func(face):
-                #static mesh appearence
-                return 0,[[0.5,0.5,0.5,0]]
-            smooth_triangle = False
-            return texture_path,normal_path,color_func,smooth_triangle
-
-    scene = PovrayScene(FPS=20, appearence=CubeAppearence())
+    # add ground plane
+    scene_plane = svt.Plane("plane", normal, 0)
+    scene_plane.color = [0.5, 0.5, 0.5]
+    scene.append(scene_plane)
 
     # Add camera
-    location = [0, 60, 10]
     camera_id = scene.add_camera(
-        location=location,
+        location=[0, 60, 1],
         angle=30,
         look_at=[0.0, 0.0, 0.0],
         sky=[0, 0, 1],
@@ -157,16 +137,14 @@ if __name__ == "__main__":
     # add light
     scene.add_light(
         camera_id=camera_id,
-        location=location,
+        location=[0, 60, 20],
         color=[1, 1, 1],
     )
-
-    # add simulation objects to scene
-    scene.add_simulation_data(data=datafile.data_dict())
 
     # render scene
     scene.render_video(
         output_images_directory="data",
         rendering_name="cube_friction_work",
+        final_time=final_time,
         multiprocessing_flag=True,
     )

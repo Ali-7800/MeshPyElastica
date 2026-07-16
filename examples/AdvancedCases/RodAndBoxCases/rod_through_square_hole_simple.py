@@ -9,11 +9,15 @@ from mesh_pyelastica import (
     DynamicMeshCallBack,
     RodGeneralRigidBodyContact,
     GeneralRigidBodyRigidBodyContact,
-    Geometry,
+    SceneRod,
+    SceneDynamicMesh,
 )
-from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
+import svt
+from collections import defaultdict
 from rod_classes import *
 from signed_distance_functions import *
+from functools import partial
+
 
 class RodThroughSquareHoleContactCase(
     BaseSystemCollection, Contact, Forcing, CallBacks, Damping, Constraints, Connections
@@ -22,9 +26,9 @@ class RodThroughSquareHoleContactCase(
 
 
 if __name__ == "__main__":
-    #------------------------------#
-    #Simulation Settings
-    #------------------------------#
+    # ------------------------------#
+    # Simulation Settings
+    # ------------------------------#
 
     contact_sim = RodThroughSquareHoleContactCase()
     final_time = 30
@@ -36,40 +40,38 @@ if __name__ == "__main__":
     time_step = np.float64(final_time / total_steps)
     rendering_fps = 20
     step_skip = int(1.0 / (rendering_fps * time_step))
-    
-    #------------------------------#
-    #Ground
-    #------------------------------#
 
-    ground_plane = Plane(np.array([-1,0,0]),np.array([1,0,0]))
+    # ------------------------------#
+    # Ground
+    # ------------------------------#
+
+    distance = -1
+    ground_normal = np.array([1, 0, 0])
+    ground_plane = Plane(distance * ground_normal, ground_normal)
     contact_sim.append(ground_plane)
 
-    #------------------------------#
-    #Box with square hole
-    #------------------------------#
+    # ------------------------------#
+    # Box with square hole
+    # ------------------------------#
 
-    b_outer = np.array([2, 2, 2]).reshape((3,1))
+    b_outer = np.array([2, 2, 2]).reshape((3, 1))
     thickness = 0.5
 
-    h = np.array([0.51, 0.51])   # square hole half-widths in y,z
-    depth = 1              # hole depth into the wall
-    offset = (-0.99,0)
-    box_director = np.array([
-        [0,-1,0],
-        [1,0,0],
-        [0,0,1]
-    ])
+    h = np.array([0.51, 0.51])  # square hole half-widths in y,z
+    depth = 1  # hole depth into the wall
+    offset = (-0.99, 0)
+    box_director = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
     box = GeneralRigidBody(
-            position =np.array([1, 1.5, 0]),
-            director = box_director,
-            density=1e2,
-            SDF=HollowBoxWithSquareHoleSDF(b_outer, thickness, h, depth,offset),
-            bounds=((-2, 2), (-2, 2), (-2, 2)),
-            number_of_points=(100,100,100),)
+        position=np.array([1, 1.5, 0]),
+        director=box_director,
+        density=1e2,
+        SDF=HollowBoxWithSquareHoleSDF(b_outer, thickness, h, depth, offset),
+        bounds=((-2, 2), (-2, 2), (-2, 2)),
+        number_of_points=(100, 100, 100),
+    )
     contact_sim.append(box)
 
-
-    #for rendering the box later
+    # for rendering the box later
     box_post_processing_dict = defaultdict(
         list
     )  # list which collected data will be append
@@ -78,49 +80,59 @@ if __name__ == "__main__":
         step_skip=step_skip,
         callback_params=box_post_processing_dict,
     )
-    #constrain box in place
+    # constrain box in place
     contact_sim.constrain(box).using(
         FixedConstraint,
         constrained_position_idx=(0,),
         constrained_director_idx=(0,),
     )
 
-    #------------------------------#
-    #Cube inside box
-    #------------------------------#
-    
+    # ------------------------------#
+    # Cube inside box
+    # ------------------------------#
+
     # create cube and place it in box
     cube_half_length = 0.49
-    cube= GeneralRigidBody(
-        position=np.array([0, 1, 0]),
+    cube = GeneralRigidBody(
+        position=np.array([0.0, 1.0, 0.0]),
         director=np.eye(3),
         density=1e1,
-        SDF=SDF.Box(cube_half_length,cube_half_length,cube_half_length),
-        mesh = pv.Box((-cube_half_length, cube_half_length, -cube_half_length, cube_half_length, -cube_half_length, cube_half_length),level=10),
+        SDF=SDF.Box(cube_half_length, cube_half_length, cube_half_length),
+        mesh=pv.Box(
+            (
+                -cube_half_length,
+                cube_half_length,
+                -cube_half_length,
+                cube_half_length,
+                -cube_half_length,
+                cube_half_length,
+            ),
+            level=10,
+        ),
     )
-    contact_sim.append(cube) 
+    contact_sim.append(cube)
 
     # add gravity to cube
     contact_sim.add_forcing_to(cube).using(
-        GravityForces, acc_gravity=-9.81 * np.array([1.0, 0.0, 0])
+        GravityForces, acc_gravity=-9.81 * ground_normal
     )
 
-    #contact between cube and box
-    contact_sim.detect_contact_between(cube,box).using(
+    # contact between cube and box
+    contact_sim.detect_contact_between(cube, box).using(
         GeneralRigidBodyRigidBodyContact,
         k=1e5,
         nu=1e3,
         velocity_damping_coefficient=1e5,
-        friction_coefficient = 0.3
+        friction_coefficient=0.3,
     )
 
-    #contact between cube and ground once it leaves the box
-    contact_sim.detect_contact_between(cube,ground_plane).using(
+    # contact between cube and ground once it leaves the box
+    contact_sim.detect_contact_between(cube, ground_plane).using(
         GeneralRigidBodyPlaneContact,
         k=1e5,
         nu=1e3,
         velocity_damping_coefficient=1e5,
-        friction_coefficient = 0.3
+        friction_coefficient=0.3,
     )
 
     # Add callback functions for plotting position of the mesh rigid body later on
@@ -133,9 +145,9 @@ if __name__ == "__main__":
         callback_params=cube_post_processing_dict,
     )
 
-    #------------------------------#
-    #Rod
-    #------------------------------#
+    # ------------------------------#
+    # Rod
+    # ------------------------------#
 
     base_length = 3.5
     density = 1e3
@@ -158,21 +170,21 @@ if __name__ == "__main__":
     )
     contact_sim.append(rod)
 
-    #contact between rod and box
+    # contact between rod and box
     contact_sim.detect_contact_between(rod, box).using(
         RodGeneralRigidBodyContact,
         k=1e4,
         nu=1e1,
     )
 
-    #contact between rod and cube
-    contact_sim.detect_contact_between(rod,cube).using(
+    # contact between rod and cube
+    contact_sim.detect_contact_between(rod, cube).using(
         RodGeneralRigidBodyContact,
         k=1e4,
         nu=1e1,
     )
-    
-    #rod base constraint
+
+    # rod base constraint
     contact_sim.constrain(rod).using(
         GeneralConstraint,
         constrained_position_idx=(0,),
@@ -181,95 +193,68 @@ if __name__ == "__main__":
         rotational_constraint_selector=np.array([True, True, True]),
     )
 
-    #rod damping
+    # rod damping
     contact_sim.dampen(rod).using(
         AnalyticalLinearDamper,
         translational_damping_constant=1e-1,
         rotational_damping_constant=1e-1,
         time_step=dt,
     )
-    contact_sim.dampen(rod).using(
-        LaplaceDissipationFilter,
-        filter_order=3
-    )
+    contact_sim.dampen(rod).using(LaplaceDissipationFilter, filter_order=3)
 
-    #rod forcing
-    #define target positions
+    # rod forcing
+    # define target positions
     target_set = [
-        0.5 * (rod.position_collection[..., -1] + rod.position_collection[..., -2]), #last element position
-        np.array([-0.1, -1.5, 0.0]), #box hole entrance
-        np.array([-0.1, 0.4, 0.0]), #cube location
-        np.array([-0.1, -3, 0.0]), #outside location
+        0.5
+        * (
+            rod.position_collection[..., -1] + rod.position_collection[..., -2]
+        ),  # last element position
+        np.array([-0.1, -1.5, 0.0]),  # box hole entrance
+        np.array([-0.1, 0.4, 0.0]),  # cube location
+        np.array([-0.1, -1, 0.0]),  # box hole entrance
+        np.array([-0.1, -3, 0.0]),  # outside location
     ]
 
-    #define target orientations
+    # define target orientations
     tangent_set = [
         direction,
         target_set[1] - target_set[0],
-        np.array([0.0,1.0,0.0]),
-        np.array([0.0,1.0,0.0]),
+        np.array([0.0, 1.0, 0.0]),
+        np.array([0.0, 1.0, 0.0]),
+        np.array([0.0, 1.0, 0.0]),
     ]
     normal_set = [
         np.array([0.0, 0.0, 1]),
         np.array([0.0, 0.0, 1]),
         np.array([0.0, 0.0, 1]),
         np.array([0.0, 0.0, 1]),
+        np.array([0.0, 0.0, 1]),
     ]
 
-    #define motion speed between targets
+    # define motion speed between targets
     speed = np.array(
-        [   
+        [
             0.5,
+            0.2,
             0.2,
             0.3,
         ]
     )
 
-    #on_flag activation values
+    # on_flag activation values
     activation = np.array(
-        [   
+        [
             False,
             False,
-            True, #cube is reached
-            False, #cube is dropped
+            True,  # cube is reached
+            True,
+            False,  # cube is dropped
         ]
     )
 
-    target_idx = 1
-    prev_idx = 0
-    start_time = 0
     on_flag = np.array([False])
 
-    def linear_path_between_targets(t: float, rod):
-        global prev_idx
-        global target_idx
-        global start_time
-        elem_position = 0.5 * (rod.position_collection[..., n_elem - 1] + rod.position_collection[..., n_elem])
-        distance = np.linalg.norm(target_set[target_idx] - target_set[target_idx - 1]) #distance between targets
-        if (np.linalg.norm(elem_position - target_set[target_idx])< 1e-2): #if element position is close to target switch to new target
-            if target_idx<len(target_set) - 1:
-                print("Target changed!")
-            on_flag[0] = activation[target_idx] #activate based on target
-            target_idx = min(target_idx + 1, len(target_set) - 1) #new target idx
-            prev_idx = min(prev_idx + 1, len(target_set) - 1) #prev target idx
-            start_time = t
-
-        factor = min(1, (t - start_time) / (distance / speed[target_idx - 1]))
-        position = target_set[target_idx] * (factor) + target_set[prev_idx] * (1 - factor) #linear interpolation between previous and current target positions
-        normal = normal_set[target_idx] * (factor) + normal_set[prev_idx] * (1 - factor) #linear interpolation between previous and current targets normals
-        normal /= np.linalg.norm(normal) #normalize since interpolation is not guarnteed to be a unit vector
-        tangent = tangent_set[target_idx] * (factor) + tangent_set[prev_idx] * (1 - factor)  #linear interpolation between previous and current targets tangents
-        tangent /= np.linalg.norm(tangent) #normalize since interpolation is not guarnteed to be a unit vector
-        binormal = np.cross(tangent, normal)
-        director = np.zeros((3, 3))
-        #create target director
-        director[0, ...] = normal
-        director[1, ...] = binormal
-        director[2, ...] = tangent
-        return position, director
-    
-    
-    #control rod move between targets
+    # control rod move between targets
     p = 4e4
     pt = 1e2
     contact_sim.add_forcing_to(rod).using(
@@ -277,12 +262,20 @@ if __name__ == "__main__":
         elem_index=n_elem - 1,
         p_linear_value=p,
         p_angular_value=pt,
-        target=linear_path_between_targets,
+        target=partial(
+            linear_path_between_targets,
+            target_set=target_set,
+            normal_set=normal_set,
+            tangent_set=tangent_set,
+            speed=speed,
+            activation=activation,
+            on_flag=on_flag,
+        ),
         ramp_up_time=1e-6,
     )
 
-    #Activatable joint between rod and cube which pull the cube out
-    contact_sim.connect(rod,cube, n_elem-1, 0).using(
+    # Activatable joint between rod and cube which pull the cube out
+    contact_sim.connect(rod, cube, n_elem - 1, 0).using(
         RodRigidBodyActivatableJoint,
         k=1e4,
         nu=1e1,
@@ -290,8 +283,8 @@ if __name__ == "__main__":
         nut=1e1,
         on_flag=on_flag,
     )
-    
-    #rod post processing
+
+    # rod post processing
     rod_post_processing_dict = defaultdict(
         list
     )  # list which collected data will be append
@@ -312,72 +305,45 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, contact_sim, final_time, total_steps)
 
-    #------------------------------#
-    #Rendering
-    #------------------------------#
+    # ------------------------------#
+    # Rendering
+    # ------------------------------#
 
-    datafile = PovraySceneDataFile(
-        "rod_through_square_hole", times=np.array(cube_post_processing_dict["time"])
-    )
-
-    # add cube data
-    datafile.add_dynamic_mesh(
-        "cube", cube, cube_post_processing_dict
-    )
-
-    # add box data
-    datafile.add_dynamic_mesh(
-        "box", box, box_post_processing_dict
-    )
+    scene = svt.Scene(rendering_fps, background_color=[1, 1, 1, 0])
 
     # add ground data
-    ground = Geometry(pv.Box((-1.5,-1, -6, 4, -5, 5)))
-    datafile.add_static_mesh("ground", ground)
+    scene_ground = svt.Plane("ground", ground_normal, distance)
+    scene_ground.color = [0.5, 0.5, 0.5]
+    scene_ground.finish.ambient = 0.15
+    scene_ground.finish.diffuse = 0.65
+    scene_ground.finish.specular = 0.55
+    scene_ground.finish.roughness = 0.03
+    scene_ground.finish.phong = 0.4
+    scene_ground.finish.phong_size = 60
+    scene_ground.finish.reflection = 0.01
+    scene.append(scene_ground)
+
+    # add cube data
+    scene.append(SceneDynamicMesh("cube", cube, cube_post_processing_dict))
+
+    # add box data
+    scene_box = SceneDynamicMesh("box", box, box_post_processing_dict)
+    scene_box.color = [0.2, 0.2, 0.2]
+    scene_box.transmit = lambda t: 0.85 * min(1, max(0, t - 10) / 20)
+    scene.append(scene_box)
 
     # add rod data
-    datafile.add_rod_group("rod", [rod_post_processing_dict])
-    datafile.add_rod_group("marker", [marker_post_processing_dict])
-
-    # create new scene
-    class CubeAppearence(DefaultAppearence):
-        def __init__(self) -> None:
-            DefaultAppearence.__init__(self)
-
-        def rod_groups(self, name, frame):
-            if name == "rod":
-                return 0.45, 0.39, 1, 0
-            else:
-                return 1, 0.5, 0, 0
-
-        def static_mesh(self, name):
-            texture_path = None
-            normal_path = None
-            def color_func(face):
-                return 0,[[98 / 255, 42 / 255, 15 / 255, 0]]
-            smooth_triangle = False
-            return texture_path, normal_path, color_func, smooth_triangle
-
-        def dynamic_mesh(self, name):
-            texture_path = None
-            normal_path = None
-            
-            def color_func(frame):
-                if name == "cube":
-                    def _color_func(face):
-                        return 0,[[1, 0, 0, 0]] # red mesh
-                else:
-                    def _color_func(face):
-                        return 0,[[0.5, 0.5, 0.5, 0.85*min(1, max(0,frame-200) / 20)]]
-                return _color_func
-
-            smooth_triangle = False  # no smooth triangle since cube shape
-            return texture_path, normal_path, color_func, smooth_triangle
-
-    scene = PovrayScene(FPS=20, appearence=CubeAppearence())
+    scene_rod = SceneRod("rod", rod_post_processing_dict)
+    scene_rod.precision = 5
+    scene.append(scene_rod)
+    marker = SceneRod("marker", marker_post_processing_dict)
+    marker.color = [1, 0.5, 0]
+    marker.precision = 5
+    scene.append(marker)
 
     # Add camera
     iso_camera_id = scene.add_camera(
-        location=[15, -15, -15],
+        location=[10, -15, -15],
         angle=30,
         look_at=[0.0, 0.0, 0.0],
         sky=[1, 0, 0],
@@ -390,12 +356,10 @@ if __name__ == "__main__":
         color=[1, 1, 0.9],
     )
 
-    # add simulation objects to scene
-    scene.add_simulation_data(data=datafile.data_dict())
-
     # render scene
     scene.render_video(
         output_images_directory="data",
         rendering_name="rod_through_square_hole_simple",
         multiprocessing_flag=True,
+        final_time=final_time,
     )

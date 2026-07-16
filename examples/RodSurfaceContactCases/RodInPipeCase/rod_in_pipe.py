@@ -5,13 +5,17 @@ from numba import njit
 from mesh_pyelastica import (
     GeneralSurface,
     RodGeneralSurfaceContact,
+    SceneRod,
+    SceneStaticMesh,
 )
-from svt import PovraySceneDataFile,PovrayScene,DefaultAppearence
+from svt import Scene
+from svt import Sphere as SceneSphere
+from collections import defaultdict
 import pyvista as pv
 
-class PipeCase(BaseSystemCollection, Contact, Forcing, CallBacks, Damping,Constraints):
-    pass
 
+class PipeCase(BaseSystemCollection, Contact, Forcing, CallBacks, Damping, Constraints):
+    pass
 
 
 if __name__ == "__main__":
@@ -28,7 +32,6 @@ if __name__ == "__main__":
     save_folder = os.path.join(current_path, "data")
     os.makedirs(save_folder, exist_ok=True)
 
-
     dt = 1e-4
     total_steps = int(final_time / dt)
     time_step = np.float64(final_time / total_steps)
@@ -44,16 +47,21 @@ if __name__ == "__main__":
     binormal = np.cross(direction, normal)
     # import pipe mesh
     pipe_mesh = pv.read(r"pipe.stl")
-    pipe_mesh.translate(-np.array(pipe_mesh.center), inplace=True)  # center the mesh at origin
+    pipe_mesh.translate(
+        -np.array(pipe_mesh.center), inplace=True
+    )  # center the mesh at origin
     # create mesh surface
     pipe_surface = GeneralSurface(pipe_mesh)
-    pipe_surface.face_normals *= -1 #invert normals
+    pipe_surface.face_normals *= -1  # invert normals
     pipe_sim.append(pipe_surface)
 
     start = np.array(
-        [0.0, -pipe_surface.scale[1] / 2 - 2 * base_length / 3, -1 + pipe_surface.scale[2] / 2]
+        [
+            0.0,
+            -pipe_surface.scale[1] / 2 - 2 * base_length / 3,
+            -1 + pipe_surface.scale[2] / 2,
+        ]
     )
-
 
     rod = CosseratRod.straight_rod(
         n_elem,
@@ -79,12 +87,12 @@ if __name__ == "__main__":
 
     # push rod into pipe
     class ConstantVelocityPush(NoForces):
-        def __init__(self,k, velocity, stop_time, ramp_up_time, n_elem):
+        def __init__(self, k, velocity, stop_time, ramp_up_time, n_elem):
             """ """
             super(ConstantVelocityPush, self).__init__()
             self.k = k
             self.velocity = velocity
-            self.direction = velocity/np.linalg.norm(velocity)
+            self.direction = velocity / np.linalg.norm(velocity)
             self.stop_time = stop_time
             self.ramp_up_time = ramp_up_time
             self.n_elem = n_elem
@@ -117,12 +125,18 @@ if __name__ == "__main__":
             """ """
             factor = min(time / ramp_up_time, 1)
             for i in range(n_elem + 1):
-                external_forces[..., i] += factor*k*(velocity-np.dot(velocity_collection[...,i],direction)*direction)
-
+                external_forces[..., i] += (
+                    factor
+                    * k
+                    * (
+                        velocity
+                        - np.dot(velocity_collection[..., i], direction) * direction
+                    )
+                )
 
     pipe_sim.add_forcing_to(rod).using(
         ConstantVelocityPush,
-        velocity=0.12*base_length*direction,
+        velocity=0.12 * base_length * direction,
         k=1e3,
         stop_time=final_time,
         ramp_up_time=1,
@@ -135,7 +149,6 @@ if __name__ == "__main__":
         constrained_director_idx=(0,),
         translational_constraint_selector=np.array([True, False, True]),
         rotational_constraint_selector=np.array([True, True, True]),
-
     )
 
     pipe_sim.detect_contact_between(rod, pipe_surface).using(
@@ -143,7 +156,7 @@ if __name__ == "__main__":
         k=2e5,
         nu=1e1,
         surface_tol=1e-4,
-        method = "grid",
+        method="grid",
         grid_dimension=3,
         exit_boundary_condition=False,
     )
@@ -161,11 +174,12 @@ if __name__ == "__main__":
             if current_step % self.every == 0:
                 self.callback_params["time"].append(time)
                 self.callback_params["step"].append(current_step)
-                self.callback_params["position"].append(system.position_collection.copy())
+                self.callback_params["position"].append(
+                    system.position_collection.copy()
+                )
                 self.callback_params["tangents"].append(system.tangents.copy())
                 self.callback_params["radius"].append(system.radius.copy())
                 return
-
 
     post_processing_dict = defaultdict(list)  # list which collected data will be append
     # set the diagnostics for rod and collect data
@@ -181,41 +195,26 @@ if __name__ == "__main__":
     # Run the simulation
     time_stepper = PositionVerlet()
     integrate(time_stepper, pipe_sim, final_time, total_steps)
-    post_processing_dict_list = [post_processing_dict]
 
+    scene = Scene(rendering_fps, transparent_background=True)
 
-    datafile = PovraySceneDataFile(
-        "rod_in_pipe", times=np.array(post_processing_dict_list[0]["time"])
-    )
     # add rod data
-    datafile.add_rod_group("rod", post_processing_dict_list)
+    scene.append(SceneRod("rod", post_processing_dict))
 
     # add pipe surface data
-    datafile.add_static_mesh("pipe", pipe_surface)
-
-    # create new scene
-    class RodInPipeAppearence(DefaultAppearence):
-        def __init__(self) -> None:
-            self.background_color = [0, 0, 0]
-
-        def static_mesh(self, name):
-            texture_path = None
-            normal_path = None
-            def color_func(face):
-                return 0,[[1, 0, 0, 0.5]] #transparent red mesh
-            smooth_triangle = False
-            return texture_path, normal_path, color_func, smooth_triangle
-
-
-    scene = PovrayScene(FPS=20, appearence=RodInPipeAppearence())
+    scene_pipe = SceneStaticMesh("pipe", pipe_surface)
+    scene_pipe.transmit = 0.6
+    scene.append(scene_pipe)
 
     # add sphere at the end for a better pov visualization
-    sphere_position = post_processing_dict["position"][-1][...,-1] +  np.array([0, 3, pipe_surface.scale[0] / 2])
-    sphere_dict = {
-        "position" : sphere_position,
-        "radius" : 2*base_radius
-    }
-    scene.add_sphere(sphere_dict,lambda x:[1,1,0,0],True)
+    sphere_position = post_processing_dict["position"][-1][..., -1] + np.array(
+        [0, 3, pipe_surface.scale[0] / 2]
+    )
+    scene_sphere = SceneSphere("sphere", sphere_position, base_radius)
+    scene_sphere.color = [1, 1, 0]
+    scene_sphere.finish.metallic = True
+    scene_sphere.finish.ambient = 0.5
+    scene.append(scene_sphere)
 
     # Add side viewpoint
     side_location = [150, 0, 0]
@@ -227,37 +226,42 @@ if __name__ == "__main__":
         name="side",
     )
 
-    # add light
-    scene.add_light(
-        camera_id=side_camera_id,
-        location=side_location,
-        color=[1, 1, 1],
-    )
-
     # Add pov viewpoint
-    camera_location = lambda frame:post_processing_dict["position"][frame][...,-1] + (frame/50)*base_radius*post_processing_dict["tangents"][frame][...,-1]  #last rod node position
+    from scipy import interpolate
+
+    t = np.array(post_processing_dict["time"])
+    camera_location = interpolate.interp1d(
+        t,
+        np.array(post_processing_dict["position"])[..., -1]
+        + 3 * base_radius * (np.array(post_processing_dict["tangents"]))[..., -1],
+        axis=0,
+    )
     pov_camera_id = scene.add_camera(
         location=camera_location,
         angle=30,
-        look_at=sphere_position,#look_at_location,
+        look_at=sphere_position,
         sky=[0, 0, 1],
         name="pov",
     )
 
-    # add light where camera is located
+    # add light
     scene.add_light(
-        camera_id=pov_camera_id,
-        location=camera_location,
+        camera_id=-1,  # all cameras
+        location=[150, 50, 50],
         color=[1, 1, 1],
     )
 
-
-    # add simulation objects
-    scene.add_simulation_data(data=datafile.data_dict())
+    # # add light where camera is located
+    # scene.add_light(
+    #     camera_id=pov_camera_id,
+    #     location=camera_location,
+    #     color=[1, 1, 1],
+    # )
 
     # render scene
     scene.render_video(
         output_images_directory="data",
         rendering_name="rod_in_pipe",
+        final_time=final_time,
         multiprocessing_flag=True,
     )

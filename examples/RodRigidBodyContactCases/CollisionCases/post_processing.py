@@ -1,7 +1,7 @@
 from elastica.callback_functions import CallBackBaseClass
 from elastica._linalg import _batch_dot
 import matplotlib.pyplot as plt
-from svt import DefaultAppearence
+
 
 class RodCallBack(CallBackBaseClass):
     def __init__(self, step_skip: int, callback_params: dict):
@@ -25,6 +25,7 @@ class RodCallBack(CallBackBaseClass):
 
             return
 
+
 class RigidBodyCallBack(CallBackBaseClass):
     """ """
 
@@ -44,18 +45,30 @@ class RigidBodyCallBack(CallBackBaseClass):
             self.callback_params["time"].append(time)
             self.callback_params["step"].append(current_step)
             self.callback_params["position"].append(system.position_collection.copy())
-            self.callback_params["velocity"].append(system.velocity_collection.copy()[:,0])
-            self.callback_params["omega"].append(system.omega_collection.copy()[:,0])
-            self.callback_params["directors"].append(system.director_collection.copy()[...,0])
-            self.callback_params["vertices"].append(system.position_collection+system.director_collection[..., 0].T @ (system.mesh.points.T-system.center_of_mass))
+            self.callback_params["velocity"].append(
+                system.velocity_collection.copy()[:, 0]
+            )
+            self.callback_params["omega"].append(system.omega_collection.copy()[:, 0])
+            self.callback_params["directors"].append(
+                system.director_collection.copy()[..., 0]
+            )
+            self.callback_params["vertices"].append(
+                system.position_collection
+                + system.director_collection[..., 0].T
+                @ (system.mesh.points.T - system.center_of_mass)
+            )
 
-def compute_rigid_body_kinetic_energy(rigid_body,velocity,omega):
-    return 0.5*rigid_body.mass[0]*_batch_dot(velocity,velocity) + 0.5*_batch_dot(omega,rigid_body.mass_second_moment_of_inertia[...,0]@omega)
 
-def plot_energy(t,rb_energy,rod_energy):
-    plt.plot(t,rb_energy,"-",label="Rigid Body Kinetic Energy")
-    plt.plot(t,rod_energy,"-",label="Rod Total Energy")
-    plt.plot(t,rb_energy+rod_energy,"--",label="Total Energy")
+def compute_rigid_body_kinetic_energy(rigid_body, velocity, omega):
+    return 0.5 * rigid_body.mass[0] * _batch_dot(velocity, velocity) + 0.5 * _batch_dot(
+        omega, rigid_body.mass_second_moment_of_inertia[..., 0] @ omega
+    )
+
+
+def plot_energy(t, rb_energy, rod_energy):
+    plt.plot(t, rb_energy, "-", label="Rigid Body Kinetic Energy")
+    plt.plot(t, rod_energy, "-", label="Rod Total Energy")
+    plt.plot(t, rb_energy + rod_energy, "--", label="Total Energy")
 
     plt.title("Energy vs Time")
     plt.grid()
@@ -64,18 +77,3 @@ def plot_energy(t,rb_energy,rod_energy):
     plt.ylabel("E [J]", fontsize=16)
     plt.savefig("plot_energy.png", dpi=300)
     plt.close()
-
-class ContactAppearence(DefaultAppearence):
-    def __init__(self) -> None:
-        DefaultAppearence.__init__(self)
-
-    def dynamic_mesh(self,name):
-        texture_path = None
-        normal_path = None
-        def color_func(frame):
-            def _color_func(face):
-                #transparent red mesh
-                return 0,[[1,0,0,0.5]]
-            return _color_func
-        smooth_triangle = False
-        return texture_path,normal_path,color_func,smooth_triangle

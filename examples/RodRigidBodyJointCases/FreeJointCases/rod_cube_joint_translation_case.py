@@ -5,12 +5,17 @@ import pyvista as pv
 from mesh_pyelastica import (
     RodRigidBodyFreeJoint,
     GeneralRigidBody,
+    SceneDynamicMesh,
+    SceneRod,
 )
-from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
+from collections import defaultdict
+from svt import Scene
 import matplotlib.pyplot as plt
+
 
 class TranslationCase(BaseSystemCollection, Connections, Forcing, CallBacks, Damping):
     pass
+
 
 if __name__ == "__main__":
     translation_sim = TranslationCase()
@@ -73,19 +78,19 @@ if __name__ == "__main__":
         position=np.zeros(3),
         director=np.eye(3),
         density=1e1,
-        mesh = pv.Box(),
+        mesh=pv.Box(),
     )
     translation_sim.append(cube)
 
     # connect cube and rod
-    vector_to_point_from_CoM = cube.director_collection[...,0]@direction #vector to point needs to be in body frame
-    translation_sim.connect(
-        rod, cube, first_connect_idx=0, second_connect_idx=0
-    ).using(
+    vector_to_point_from_CoM = (
+        cube.director_collection[..., 0] @ direction
+    )  # vector to point needs to be in body frame
+    translation_sim.connect(rod, cube, first_connect_idx=0, second_connect_idx=0).using(
         RodRigidBodyFreeJoint,
         k=1e4,
         nu=1e2,
-        vector_to_point_from_CoM = vector_to_point_from_CoM , 
+        vector_to_point_from_CoM=vector_to_point_from_CoM,
     )
 
     # pull rod upwards
@@ -145,17 +150,31 @@ if __name__ == "__main__":
             if current_step % self.every == 0:
                 self.callback_params["time"].append(time)
                 self.callback_params["step"].append(current_step)
-                self.callback_params["position"].append(system.position_collection.copy())
+                self.callback_params["position"].append(
+                    system.position_collection.copy()
+                )
                 self.callback_params["velocity"].append(
                     system.velocity_collection.copy()
                 )
-                self.callback_params["directors"].append(system.director_collection.copy())
-                self.callback_params["vertices"].append(system.position_collection+system.director_collection[..., 0].T @ (system.mesh.points.T-system.center_of_mass))
-                self.callback_params["connection_point_position"].append(system.position_collection[..., 0]+system.director_collection[..., 0].T@vector_to_point_from_CoM)
+                self.callback_params["directors"].append(
+                    system.director_collection.copy()
+                )
+                self.callback_params["vertices"].append(
+                    system.position_collection
+                    + system.director_collection[..., 0].T
+                    @ (system.mesh.points.T - system.center_of_mass)
+                )
+                self.callback_params["connection_point_position"].append(
+                    system.position_collection[..., 0]
+                    + system.director_collection[..., 0].T @ vector_to_point_from_CoM
+                )
                 self.callback_params["connection_point_velocity"].append(
-                    system.velocity_collection[..., 0]+
-                    np.cross(system.omega_collection[...,0],system.director_collection[..., 0].T@vector_to_point_from_CoM))
-
+                    system.velocity_collection[..., 0]
+                    + np.cross(
+                        system.omega_collection[..., 0],
+                        system.director_collection[..., 0].T @ vector_to_point_from_CoM,
+                    )
+                )
 
     # Add callback functions for plotting position of the cube rigid body later on
     cube_post_processing_dict = defaultdict(
@@ -174,24 +193,44 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, translation_sim, final_time, total_steps)
 
-    #create plots
-    t = np.array(rod_post_processing_dict["time"]) 
-    rod_first_element_y_position = np.array(rod_post_processing_dict["position"])[:,1,0]
-    rod_first_element_y_velocity = np.array(rod_post_processing_dict["velocity"])[:,1,0]
-    cube_connection_point_y_position = np.array(cube_post_processing_dict["connection_point_position"])[:,1]
-    cube_connection_point_y_velocity = np.array(cube_post_processing_dict["connection_point_velocity"])[:,1]
+    # create plots
+    t = np.array(rod_post_processing_dict["time"])
+    rod_first_element_y_position = np.array(rod_post_processing_dict["position"])[
+        :, 1, 0
+    ]
+    rod_first_element_y_velocity = np.array(rod_post_processing_dict["velocity"])[
+        :, 1, 0
+    ]
+    cube_connection_point_y_position = np.array(
+        cube_post_processing_dict["connection_point_position"]
+    )[:, 1]
+    cube_connection_point_y_velocity = np.array(
+        cube_post_processing_dict["connection_point_velocity"]
+    )[:, 1]
     fig, axs = plt.subplots(2, 1, figsize=(10, 7), sharex=True)
 
     # --- Position ---
     axs[0].plot(t, rod_first_element_y_position, linewidth=2, label="Rod (y-pos)")
-    axs[0].plot(t, cube_connection_point_y_position, linewidth=2, linestyle="--", label="Cube (y-pos)")
+    axs[0].plot(
+        t,
+        cube_connection_point_y_position,
+        linewidth=2,
+        linestyle="--",
+        label="Cube (y-pos)",
+    )
     axs[0].set_ylabel("Position [m]", fontsize=13)
     axs[0].set_title("Connection Point Position and Velocity vs Time", fontsize=15)
     axs[0].grid(True, linestyle="--", alpha=0.6)
 
     # --- Velocity ---
     axs[1].plot(t, rod_first_element_y_velocity, linewidth=2, label="Rod (y-vel)")
-    axs[1].plot(t, cube_connection_point_y_velocity, linewidth=2, linestyle="--", label="Cube (y-vel)")
+    axs[1].plot(
+        t,
+        cube_connection_point_y_velocity,
+        linewidth=2,
+        linestyle="--",
+        label="Cube (y-vel)",
+    )
     axs[1].set_ylabel("Velocity [m/s]", fontsize=13)
     axs[1].set_xlabel("Time [s]", fontsize=13)
     axs[1].grid(True, linestyle="--", alpha=0.6)
@@ -207,33 +246,7 @@ if __name__ == "__main__":
     plt.savefig("plot_position_velocity_translation.png", dpi=300, bbox_inches="tight")
     plt.close()
 
-    datafile = PovraySceneDataFile(
-        "rod_pulling_cube", times=t
-    )
-    # add rod data
-    datafile.add_rod_group("rod", [rod_post_processing_dict])
-
-    # add pipe mesh surface data
-    datafile.add_dynamic_mesh("cube", cube, cube_post_processing_dict)
-
-    # create new scene
-    class CubeAppearence(DefaultAppearence):
-        def __init__(self) -> None:
-            DefaultAppearence.__init__(self)
-
-        def dynamic_mesh(self, name):
-            texture_path = None
-            normal_path = None
-
-            def color_func(frame):
-                def _color_func(face):
-                    return 0,[[1, 0, 0, 0]]  # red mesh
-                return _color_func
-
-            smooth_triangle = False  # no smooth triangle since cube shape
-            return texture_path, normal_path, color_func, smooth_triangle
-
-    scene = PovrayScene(FPS=20, appearence=CubeAppearence())
+    scene = Scene(FPS=rendering_fps, transparent_background=True)
 
     # Add camera
     location = [20, 5, 0]
@@ -252,12 +265,16 @@ if __name__ == "__main__":
         color=[1, 1, 1],
     )
 
-    # add simulation objects to scene
-    scene.add_simulation_data(data=datafile.data_dict())
+    # add rod data
+    scene.append(SceneRod("rod", rod_post_processing_dict))
+
+    # add cube data
+    scene.append(SceneDynamicMesh("cube", cube, cube_post_processing_dict))
 
     # render scene
     scene.render_video(
         output_images_directory="data",
         rendering_name="rod_pulling_cube",
+        final_time=final_time,
         multiprocessing_flag=True,
     )

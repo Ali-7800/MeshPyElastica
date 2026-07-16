@@ -6,12 +6,17 @@ from mesh_pyelastica import (
     RodRigidBodyFreeJoint,
     GeneralRigidBody,
     RigidBodyPointSpring,
+    SceneDynamicMesh,
+    SceneRod,
 )
-from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
+from collections import defaultdict
+from svt import Scene
 import matplotlib.pyplot as plt
+
 
 class RotationCase(BaseSystemCollection, Connections, Forcing, CallBacks, Damping):
     pass
+
 
 if __name__ == "__main__":
     rotation_sim = RotationCase()
@@ -44,7 +49,7 @@ if __name__ == "__main__":
     direction = np.array([0.0, 1.0, 0.0])
     normal = np.array([1.0, 0.0, 0.0])
     binormal = np.cross(direction, normal)
-    start = 0.5*direction + 1 * binormal
+    start = 0.5 * direction + 1 * binormal
 
     volume = base_area * base_length
 
@@ -74,24 +79,26 @@ if __name__ == "__main__":
         position=np.zeros(3),
         director=np.eye(3),
         density=1e1,
-        mesh = pv.Box(bounds=(-0.5,0.5,-0.5,0.5,-3,3)),
+        mesh=pv.Box(bounds=(-0.5, 0.5, -0.5, 0.5, -3, 3)),
     )
     rotation_sim.append(cuboid)
 
     # connect cuboid and rod
-    vector_to_rod_connection_point_from_CoM = cuboid.director_collection[...,0]@(start-cuboid.position_collection[...,0]) #vector to point needs to be in body frame
-    rotation_sim.connect(
-        rod, cuboid, first_connect_idx=0, second_connect_idx=0
-    ).using(
+    vector_to_rod_connection_point_from_CoM = cuboid.director_collection[..., 0] @ (
+        start - cuboid.position_collection[..., 0]
+    )  # vector to point needs to be in body frame
+    rotation_sim.connect(rod, cuboid, first_connect_idx=0, second_connect_idx=0).using(
         RodRigidBodyFreeJoint,
         k=1e4,
         nu=1e2,
-        vector_to_point_from_CoM = vector_to_rod_connection_point_from_CoM , 
+        vector_to_point_from_CoM=vector_to_rod_connection_point_from_CoM,
     )
 
-    #constrain cuboid position at a point off the center of mass
+    # constrain cuboid position at a point off the center of mass
     point_position = -2 * binormal
-    vector_to_constraint_point_from_CoM = cuboid.director_collection[...,0]@(point_position-cuboid.position_collection[...,0])
+    vector_to_constraint_point_from_CoM = cuboid.director_collection[..., 0] @ (
+        point_position - cuboid.position_collection[..., 0]
+    )
     rotation_sim.add_forcing_to(cuboid).using(
         RigidBodyPointSpring,
         k=1e4,
@@ -100,13 +107,12 @@ if __name__ == "__main__":
         point_position=point_position,
     )
 
-
     # pull rod upwards
     rotation_sim.add_forcing_to(rod).using(
         EndpointForces,
-        start_force = np.zeros(3),
-        end_force = 1e1*direction,
-        ramp_up_time = 1
+        start_force=np.zeros(3),
+        end_force=1e1 * direction,
+        ramp_up_time=1,
     )
 
     # Add callback functions for plotting position of the rod later on
@@ -159,21 +165,46 @@ if __name__ == "__main__":
             if current_step % self.every == 0:
                 self.callback_params["time"].append(time)
                 self.callback_params["step"].append(current_step)
-                self.callback_params["position"].append(system.position_collection.copy())
+                self.callback_params["position"].append(
+                    system.position_collection.copy()
+                )
                 self.callback_params["velocity"].append(
                     system.velocity_collection.copy()
                 )
-                self.callback_params["directors"].append(system.director_collection.copy())
-                self.callback_params["vertices"].append(system.position_collection+system.director_collection[..., 0].T @ (system.mesh.points.T-system.center_of_mass))
-                self.callback_params["connection_point_position"].append(system.position_collection[..., 0]+system.director_collection[..., 0].T@vector_to_rod_connection_point_from_CoM)
+                self.callback_params["directors"].append(
+                    system.director_collection.copy()
+                )
+                self.callback_params["vertices"].append(
+                    system.position_collection
+                    + system.director_collection[..., 0].T
+                    @ (system.mesh.points.T - system.center_of_mass)
+                )
+                self.callback_params["connection_point_position"].append(
+                    system.position_collection[..., 0]
+                    + system.director_collection[..., 0].T
+                    @ vector_to_rod_connection_point_from_CoM
+                )
                 self.callback_params["connection_point_velocity"].append(
-                    system.velocity_collection[..., 0]+
-                    np.cross(system.omega_collection[...,0],system.director_collection[..., 0].T@vector_to_rod_connection_point_from_CoM))
-                self.callback_params["constraint_point_position"].append(system.position_collection[..., 0]+system.director_collection[..., 0].T@vector_to_constraint_point_from_CoM)
+                    system.velocity_collection[..., 0]
+                    + np.cross(
+                        system.omega_collection[..., 0],
+                        system.director_collection[..., 0].T
+                        @ vector_to_rod_connection_point_from_CoM,
+                    )
+                )
+                self.callback_params["constraint_point_position"].append(
+                    system.position_collection[..., 0]
+                    + system.director_collection[..., 0].T
+                    @ vector_to_constraint_point_from_CoM
+                )
                 self.callback_params["constraint_point_velocity"].append(
-                    system.velocity_collection[..., 0]+
-                    np.cross(system.omega_collection[...,0],system.director_collection[..., 0].T@vector_to_constraint_point_from_CoM))
-
+                    system.velocity_collection[..., 0]
+                    + np.cross(
+                        system.omega_collection[..., 0],
+                        system.director_collection[..., 0].T
+                        @ vector_to_constraint_point_from_CoM,
+                    )
+                )
 
     # Add callback functions for plotting position of the cuboid rigid body later on
     cuboid_post_processing_dict = defaultdict(
@@ -192,28 +223,69 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, rotation_sim, final_time, total_steps)
 
-    #create plots
-    t = np.array(rod_post_processing_dict["time"]) 
-    rod_first_element_y_position = np.array(rod_post_processing_dict["position"])[:,1,0]
-    rod_first_element_y_velocity = np.array(rod_post_processing_dict["velocity"])[:,1,0]
-    cuboid_connection_point_y_position = np.array(cuboid_post_processing_dict["connection_point_position"])[:,1]
-    cuboid_connection_point_y_velocity = np.array(cuboid_post_processing_dict["connection_point_velocity"])[:,1]
-    cuboid_constraint_point_y_position = np.array(cuboid_post_processing_dict["constraint_point_position"])[:,1]
-    cuboid_constraint_point_y_velocity = np.array(cuboid_post_processing_dict["constraint_point_velocity"])[:,1]
+    # create plots
+    t = np.array(rod_post_processing_dict["time"])
+    rod_first_element_y_position = np.array(rod_post_processing_dict["position"])[
+        :, 1, 0
+    ]
+    rod_first_element_y_velocity = np.array(rod_post_processing_dict["velocity"])[
+        :, 1, 0
+    ]
+    cuboid_connection_point_y_position = np.array(
+        cuboid_post_processing_dict["connection_point_position"]
+    )[:, 1]
+    cuboid_connection_point_y_velocity = np.array(
+        cuboid_post_processing_dict["connection_point_velocity"]
+    )[:, 1]
+    cuboid_constraint_point_y_position = np.array(
+        cuboid_post_processing_dict["constraint_point_position"]
+    )[:, 1]
+    cuboid_constraint_point_y_velocity = np.array(
+        cuboid_post_processing_dict["constraint_point_velocity"]
+    )[:, 1]
     fig, axs = plt.subplots(2, 1, figsize=(10, 7), sharex=True)
 
     # --- Position ---
-    axs[0].plot(t, rod_first_element_y_position, linewidth=2, label="Rod Connection Point (y-pos)")
-    axs[0].plot(t, cuboid_connection_point_y_position, linewidth=2, linestyle="--", label="Cuboid Connection Point (y-pos)")
-    axs[0].plot(t, cuboid_constraint_point_y_position, linewidth=2, linestyle="-", label="Cuboid Constraint Point (y-pos)")
+    axs[0].plot(
+        t,
+        rod_first_element_y_position,
+        linewidth=2,
+        label="Rod Connection Point (y-pos)",
+    )
+    axs[0].plot(
+        t,
+        cuboid_connection_point_y_position,
+        linewidth=2,
+        linestyle="--",
+        label="Cuboid Connection Point (y-pos)",
+    )
+    axs[0].plot(
+        t,
+        cuboid_constraint_point_y_position,
+        linewidth=2,
+        linestyle="-",
+        label="Cuboid Constraint Point (y-pos)",
+    )
     axs[0].set_ylabel("Position [m]", fontsize=13)
     axs[0].set_title("Position and Velocity vs Time", fontsize=15)
     axs[0].grid(True, linestyle="--", alpha=0.6)
 
     # --- Velocity ---
     axs[1].plot(t, rod_first_element_y_velocity, linewidth=2, label="Rod (y-vel)")
-    axs[1].plot(t, cuboid_connection_point_y_velocity, linewidth=2, linestyle="--", label="Cuboid Connection Point (y-vel)")
-    axs[1].plot(t, cuboid_constraint_point_y_velocity, linewidth=2, linestyle="-", label="Cuboid Constraint Point (y-vel)")
+    axs[1].plot(
+        t,
+        cuboid_connection_point_y_velocity,
+        linewidth=2,
+        linestyle="--",
+        label="Cuboid Connection Point (y-vel)",
+    )
+    axs[1].plot(
+        t,
+        cuboid_constraint_point_y_velocity,
+        linewidth=2,
+        linestyle="-",
+        label="Cuboid Constraint Point (y-vel)",
+    )
     axs[1].set_ylabel("Velocity [m/s]", fontsize=13)
     axs[1].set_xlabel("Time [s]", fontsize=13)
     axs[1].grid(True, linestyle="--", alpha=0.6)
@@ -229,33 +301,7 @@ if __name__ == "__main__":
     plt.savefig("plot_position_velocity_rotation.png", dpi=300, bbox_inches="tight")
     plt.close()
 
-    datafile = PovraySceneDataFile(
-        "rod_pulling_cuboid", times=t
-    )
-    # add rod data
-    datafile.add_rod_group("rod", [rod_post_processing_dict])
-
-    # add cubiod data
-    datafile.add_dynamic_mesh("cuboid", cuboid, cuboid_post_processing_dict)
-
-    # create new scene
-    class CuboidAppearence(DefaultAppearence):
-        def __init__(self) -> None:
-            DefaultAppearence.__init__(self)
-
-        def dynamic_mesh(self, name):
-            texture_path = None
-            normal_path = None
-
-            def color_func(frame):
-                def _color_func(face):
-                    return 0,[[1, 0, 0, 0]]  # red mesh
-                return _color_func
-
-            smooth_triangle = False  # no smooth triangle since cuboid shape
-            return texture_path, normal_path, color_func, smooth_triangle
-
-    scene = PovrayScene(FPS=20, appearence=CuboidAppearence())
+    scene = Scene(FPS=rendering_fps, transparent_background=True)
 
     # Add camera
     location = [20, 5, 0]
@@ -274,12 +320,16 @@ if __name__ == "__main__":
         color=[1, 1, 1],
     )
 
-    # add simulation objects to scene
-    scene.add_simulation_data(data=datafile.data_dict())
+    # add rod data
+    scene.append(SceneRod("rod", rod_post_processing_dict))
+
+    # add cube data
+    scene.append(SceneDynamicMesh("cuboid", cuboid, cuboid_post_processing_dict))
 
     # render scene
     scene.render_video(
         output_images_directory="data",
         rendering_name="rod_pulling_cuboid",
+        final_time=final_time,
         multiprocessing_flag=True,
     )

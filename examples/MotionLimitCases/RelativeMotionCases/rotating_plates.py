@@ -5,11 +5,12 @@ from mesh_pyelastica import (
     RelativeAngularMotionLimits,
     DynamicMeshCallBack,
     GeneralRigidBody,
-    GeneralRigidBodyRigidBodyContact,
+    SceneDynamicMesh,
 )
-from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
+from svt import Scene
+from collections import defaultdict
 import pyvista as pv
-import matplotlib.pyplot as plt
+
 
 class RotatingPlatesRelativeMotionCase(
     BaseSystemCollection, Connections, Forcing, CallBacks, Constraints
@@ -35,31 +36,54 @@ if __name__ == "__main__":
     # create top plate
     half_length = 1
     half_width = 0.1
-    top_plate = GeneralRigidBody(position = np.zeros(3),
-                            director=np.eye(3),
-                            density=1e1,
-                            mesh=pv.Box((-half_length, half_length, -half_length, half_length, -half_width, half_width)))
+    top_plate = GeneralRigidBody(
+        position=np.zeros(3),
+        director=np.eye(3),
+        density=1e1,
+        mesh=pv.Box(
+            (
+                -half_length,
+                half_length,
+                -half_length,
+                half_length,
+                -half_width,
+                half_width,
+            )
+        ),
+    )
     relative_motion_sim.append(top_plate)
 
-    bottom_plate = GeneralRigidBody(position = np.array([0,0,-2*half_width]),
-                            director=np.eye(3),
-                            density=1e1,
-                            mesh = pv.Box((-half_length, half_length, -half_length, half_length, -half_width, half_width)),
-                            )
+    bottom_plate = GeneralRigidBody(
+        position=np.array([0, 0, -2 * half_width]),
+        director=np.eye(3),
+        density=1e1,
+        mesh=pv.Box(
+            (
+                -half_length,
+                half_length,
+                -half_length,
+                half_length,
+                -half_width,
+                half_width,
+            )
+        ),
+    )
     relative_motion_sim.append(bottom_plate)
 
     # constrain relative motion
-    relative_motion_sim.connect(top_plate,bottom_plate,(0,),(0,)).using(
+    relative_motion_sim.connect(top_plate, bottom_plate, (0,), (0,)).using(
         RelativeAngularMotionLimits,
         kt=1e3,
         nut=1e2,
-        angle_limits = np.array([-np.pi/4,np.pi/4]), #plates can at most be pi/4 offset from each other
-        rotation_axis = np.array([0,0,1]),
+        angle_limits=np.array(
+            [-np.pi / 4, np.pi / 4]
+        ),  # plates can at most be pi/4 offset from each other
+        rotation_axis=np.array([0, 0, 1]),
     )
 
-    speed = np.pi/4
-    #move plates apart
-    top_plate.omega_collection[..., 0] = speed*direction
+    speed = np.pi / 4
+    # move plates apart
+    top_plate.omega_collection[..., 0] = speed * direction
 
     relative_motion_sim.constrain(bottom_plate).using(
         FixedConstraint,
@@ -93,48 +117,25 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, relative_motion_sim, final_time, total_steps)
 
-    #create plot
-    t = np.array(top_plate_post_processing_dict["time"])
-
-    datafile = PovraySceneDataFile(
-        "rotating_plates", times=t
-    )
+    scene = Scene(rendering_fps, transparent_background=True)
     # add top plate mesh data
-    datafile.add_dynamic_mesh("top_plate", top_plate, top_plate_post_processing_dict)
+    scene_top_plate = SceneDynamicMesh(
+        "top_plate", top_plate, top_plate_post_processing_dict
+    )
+    scene_top_plate.color = [0, 0, 1]  # blue
+    scene_top_plate.transmit = 0.5  # slightly transparent
+    scene.append(scene_top_plate)
 
-    # add bottome plate mesh data
-    datafile.add_dynamic_mesh("bottom_plate", bottom_plate, bottom_plate_post_processing_dict)
-
-    # create new scene
-    class  PlateAppearence(DefaultAppearence):
-        def __init__(self) -> None:
-            DefaultAppearence.__init__(self)
-
-        def dynamic_mesh(self, name):
-            texture_path = None
-            normal_path = None
-            
-            if "top" in name:
-                def color_func(frame:int):
-                    def _color_func(face:int):
-                        return 0,[[1, 0, 0, 0]]  #red mesh
-                    return _color_func
-            else:
-                def color_func(frame:int):
-                    def _color_func(face:int):
-                        return 0,[[0, 0, 1, 0]]  #blue mesh
-                    return _color_func
-
-            smooth_triangle = False  # no smooth triangle since cube shape
-            return texture_path, normal_path, color_func, smooth_triangle
-        
-
-    scene = PovrayScene(FPS=20, appearence=PlateAppearence())
+    # add bottom plate mesh data
+    scene.append(
+        SceneDynamicMesh(
+            "bottom_plate", bottom_plate, bottom_plate_post_processing_dict
+        )
+    )
 
     # Add camera
-    location = [0, 0, 10]
     camera_id = scene.add_camera(
-        location=location,
+        location=[0, 0, 10],
         angle=30,
         look_at=[0.0, 0.0, 0.0],
         sky=[0, 1, 0],
@@ -144,16 +145,14 @@ if __name__ == "__main__":
     # add light
     scene.add_light(
         camera_id=camera_id,
-        location=location,
+        location=[0, 5, 10],
         color=[1, 1, 1],
     )
-
-    # add simulation objects to scene
-    scene.add_simulation_data(data=datafile.data_dict())
 
     # render scene
     scene.render_video(
         output_images_directory="data",
         rendering_name="rotating_plates",
+        final_time=final_time,
         multiprocessing_flag=True,
     )

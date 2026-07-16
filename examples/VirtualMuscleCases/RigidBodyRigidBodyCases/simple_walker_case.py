@@ -3,15 +3,17 @@ import os
 from elastica import *
 import pyvista as pv
 from mesh_pyelastica import (
-    Geometry,
     DynamicMeshCallBack,
     GeneralRigidBody,
     GeneralRigidBodyPlaneContact,
     VirtualMuscle,
-    RigidBodyRigidBodyVirtualMuscleConnection
+    RigidBodyRigidBodyVirtualMuscleConnection,
+    SceneCylinder,
+    SceneDynamicMesh,
 )
-from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
-import matplotlib.pyplot as plt
+import svt
+from collections import defaultdict
+
 
 class WalkerCase(BaseSystemCollection, Contact, Forcing, CallBacks, Connections):
     pass
@@ -33,21 +35,23 @@ if __name__ == "__main__":
     step_skip = int(1.0 / (rendering_fps * time_step))
 
     # create cubes
-    back_cube = GeneralRigidBody(position = np.array([-2,0.0,1.0]),
-                                director=np.eye(3),
-                                density=1e0,
-                                mesh=pv.Box())
+    back_cube = GeneralRigidBody(
+        position=np.array([-2, 0.0, 1.0]),
+        director=np.eye(3),
+        density=1e0,
+        mesh=pv.Box(),
+    )
     walker_sim.append(back_cube)
-    front_cube = GeneralRigidBody(position = np.array([2,0.0,1.0]),
-                                director=np.eye(3),
-                                density=1e0,
-                                mesh=pv.Box())
+    front_cube = GeneralRigidBody(
+        position=np.array([2, 0.0, 1.0]), director=np.eye(3), density=1e0, mesh=pv.Box()
+    )
     walker_sim.append(front_cube)
 
-    #create plane below cubes
+    # create plane below cubes
+    normal = np.array([0.0, 0.0, 1.0])
     plane = Plane(
         np.array([0.0, 0.0, 0.0]),
-        np.array([0.0, 0.0, 1.0]),
+        normal,
     )
 
     walker_sim.append(plane)
@@ -67,32 +71,38 @@ if __name__ == "__main__":
         k=1e4,
         nu=1e1,
         velocity_damping_coefficient=gamma,
-        friction_coefficient=3*mu, #friction ratios must be different in order for forward motion to occur
+        friction_coefficient=3
+        * mu,  # friction ratios must be different in order for forward motion to occur
     )
 
-    #connect cubes with virtual muscle
-    muscle_length = (front_cube.position_collection[0,0]-back_cube.position_collection[0,0])-2
+    # connect cubes with virtual muscle
+    muscle_length = (
+        front_cube.position_collection[0, 0] - back_cube.position_collection[0, 0]
+    ) - 2
     muscle = VirtualMuscle(
-        passive_length = muscle_length,
-        active_length = 0.7*muscle_length,
-        radius = 0.2,
-        passive_force=lambda x : 5e0*front_cube.mass[0]*x,
-        active_force=lambda x : 1e1*front_cube.mass[0]*x,
-        step_skip=step_skip
+        passive_length=muscle_length,
+        active_length=0.7 * muscle_length,
+        radius=0.2,
+        passive_force=lambda x: 5e0 * front_cube.mass[0] * x,
+        active_force=lambda x: 3e1 * front_cube.mass[0] * x,
+        step_skip=step_skip,
     )
     period = 1
-    walker_sim.connect(front_cube,back_cube,0,0).using(
+    walker_sim.connect(front_cube, back_cube, 0, 0).using(
         RigidBodyRigidBodyVirtualMuscleConnection,
         virtual_muscle=muscle,
-        vector_to_point_from_system_one_CoM=front_cube.director_collection[...,0]@(np.array([-1,0.0,0.0])), #point on back face of front cube
-        vector_to_point_from_system_two_CoM=back_cube.director_collection[...,0]@(np.array([1,0.0,0.0])), #point on front face of back cube
-        activation_function = lambda t : max(0,np.sin(2*np.pi*t/period)), #actuate muscle periodically
+        vector_to_point_from_system_one_CoM=front_cube.director_collection[..., 0]
+        @ (np.array([-1, 0.0, 0.0])),  # point on back face of front cube
+        vector_to_point_from_system_two_CoM=back_cube.director_collection[..., 0]
+        @ (np.array([1, 0.0, 0.0])),  # point on front face of back cube
+        activation_function=lambda t: max(
+            0, np.sin(2 * np.pi * t / period)
+        ),  # actuate muscle periodically
         nu=front_cube.mass[0],
     )
 
-
     # Add gravity to cubes
-    g=9.81
+    g = 9.81
     walker_sim.add_forcing_to(front_cube).using(
         GravityForces, acc_gravity=-g * np.array([0.0, 0.0, 1.0])
     )
@@ -100,7 +110,7 @@ if __name__ == "__main__":
         GravityForces, acc_gravity=-g * np.array([0.0, 0.0, 1.0])
     )
 
-    # Add callback functions 
+    # Add callback functions
     front_cube_post_processing_dict = defaultdict(
         list
     )  # list which collected data will be append
@@ -125,59 +135,37 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, walker_sim, final_time, total_steps)
 
-    #plot results
-    t = np.array(front_cube_post_processing_dict["time"])
-
-    datafile = PovraySceneDataFile(
-        "simple_walker",
-        times=t,
-    )
+    scene = svt.Scene(rendering_fps)
     # add cube simulation data
-    datafile.add_dynamic_mesh("front_cube", front_cube, front_cube_post_processing_dict)
-    datafile.add_dynamic_mesh("back_cube", back_cube, back_cube_post_processing_dict)
+    scene_front_cube = SceneDynamicMesh(
+        "front_cube", front_cube, front_cube_post_processing_dict
+    )
+    scene_front_cube.transmit = 0.5
+    scene.append(scene_front_cube)
+    scene_back_cube = SceneDynamicMesh(
+        "back_cube", back_cube, back_cube_post_processing_dict
+    )
+    scene_back_cube.transmit = 0.5
+    scene.append(scene_back_cube)
+
     # add muscle
-    datafile.add_rod_group("muscle",[muscle.callback_dict])
+    scene_muscle = SceneCylinder("muscle", muscle.callback_dict)
+    scene_muscle.color = [0.45, 0.39, 1]
+    scene.append(scene_muscle)
 
-
-    #add ground plane
-    datafile.add_static_mesh("ground_plane",Geometry(mesh=pv.Box((-15, 15, -2, 2, -0.1, 0.1))))
-    datafile.add_static_mesh("start",Geometry(mesh=pv.Box((-0.01, 0.01, -2, 2, -0.11, 0.11))))
-
-    # create new scene
-    class CubeAppearence(DefaultAppearence):
-        def __init__(self) -> None:
-            DefaultAppearence.__init__(self)
-
-        def dynamic_mesh(self,name):
-            texture_path = None
-            normal_path = None
-            if "cube" in name:
-                def color_func(frame):
-                    def _color_func(face):
-                        #transparent red mesh
-                        return 0,[[1,0,0,0.5]]
-                    return _color_func
-            smooth_triangle = False
-            return texture_path,normal_path,color_func,smooth_triangle
-
-        def static_mesh(self,name):
-            texture_path = None
-            normal_path = None
-            def color_func(face):
-                #static mesh appearence
-                if name=="start":
-                    return 0,[[1,0.5,0,0]]
-                else:
-                    return 0,[[0.5,0.5,0.5,0]]
-            smooth_triangle = False
-            return texture_path,normal_path,color_func,smooth_triangle
-
-    scene = PovrayScene(FPS=20, appearence=CubeAppearence())
+    # add ground plane
+    scene_ground_plane = svt.Plane("ground_plane", normal=normal, distance=0)
+    scene_ground_plane.color = [0.5, 0.5, 0.5]
+    scene.append(scene_ground_plane)
+    start_line = svt.Cylinder(
+        "start_line", start_position=[0, -10, 0], end_position=[0, 10, 0], radius=1e-2
+    )
+    start_line.color = [1, 0.5, 0]
+    scene.append(start_line)
 
     # Add camera
-    location = [0, 0, 20]
     camera_id = scene.add_camera(
-        location=location,
+        location=[0, 0, 20],
         angle=30,
         look_at=[0.0, 0.0, 0.0],
         sky=[0, 0, 1],
@@ -187,16 +175,14 @@ if __name__ == "__main__":
     # add light
     scene.add_light(
         camera_id=camera_id,
-        location=location,
-        color=[1, 1, 1],
+        location=[15, 15, 80],
+        color=[0.6, 0.6, 0.6],
     )
-
-    # add simulation objects to scene
-    scene.add_simulation_data(data=datafile.data_dict())
 
     # render scene
     scene.render_video(
         output_images_directory="data",
         rendering_name="simple_walker",
         multiprocessing_flag=True,
+        final_time=final_time,
     )

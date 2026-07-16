@@ -1,14 +1,16 @@
 import numpy as np
 import os
 from elastica import *
-from mesh_pyelastica import (
-    VirtualMuscle,
-    RodVirtualMuscleParallelConnection
-)
-from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
+from mesh_pyelastica import VirtualMuscle, RodVirtualMuscleParallelConnection, SceneRod
+from collections import defaultdict
+from svt import Scene
 
-class BendingCase(BaseSystemCollection, Connections, Forcing, CallBacks, Damping,Constraints,Contact):
+
+class BendingCase(
+    BaseSystemCollection, Connections, Forcing, CallBacks, Damping, Constraints, Contact
+):
     pass
+
 
 if __name__ == "__main__":
     bending_sim = BendingCase()
@@ -43,7 +45,7 @@ if __name__ == "__main__":
         direction,
         normal,
         base_length,
-        base_radius*np.linspace(1,0.4,n_elem),
+        base_radius * np.linspace(1, 0.4, n_elem),
         density,
         youngs_modulus=E,
     )
@@ -58,58 +60,61 @@ if __name__ == "__main__":
 
     # connect muscle and arm
     vectors_to_control_points_from_rod_elements = []
-    element_positions = 0.5*(arm.position_collection[:,:-1]+arm.position_collection[:,1:])
+    element_positions = 0.5 * (
+        arm.position_collection[:, :-1] + arm.position_collection[:, 1:]
+    )
     control_points = []
     a = 0.5
     for elem_idx in range(n_elem):
-        vectors_to_control_points_from_rod_elements.append([arm.director_collection[...,elem_idx]@(a*arm.radius[elem_idx]*normal)]) #control points at the middle of the element
-        control_points.append((element_positions[:,elem_idx]+a*arm.radius[elem_idx]*normal))
+        vectors_to_control_points_from_rod_elements.append(
+            [
+                arm.director_collection[..., elem_idx]
+                @ (a * arm.radius[elem_idx] * normal)
+            ]
+        )  # control point at the middle of each element
+        control_points.append(
+            (element_positions[:, elem_idx] + a * arm.radius[elem_idx] * normal)
+        )
 
-    muscle_length = VirtualMuscle.compute_length(control_points)
+    muscle_length = VirtualMuscle.compute_length(np.array(control_points).T)
     muscle = VirtualMuscle(
         passive_length=muscle_length,
-        active_length=0.7*muscle_length,
-        radius=0.05*base_radius,
-        passive_force=lambda x:1e3*x,
-        active_force=lambda x:1e4*x,
+        active_length=0.7 * muscle_length,
+        radius=0.05 * base_radius,
+        passive_force=lambda x: 5e2 * x,
+        active_force=lambda x: 5e2 * x,
         step_skip=step_skip,
     )
-    spine_length = VirtualMuscle.compute_length(element_positions.T)
+    spine_length = VirtualMuscle.compute_length(element_positions)
     spine = VirtualMuscle(
         passive_length=spine_length,
         active_length=spine_length,
-        radius=0.1*base_radius,
-        passive_force=lambda x:1e1*E*x, #stiffer than rod to support it
-        active_force=lambda x:0, #spine is completely passive
+        radius=0.1 * base_radius,
+        passive_force=lambda x: 1e1 * E * x,  # stiffer than arm to support it
+        active_force=lambda x: 0,  # spine is completely passive
         step_skip=step_skip,
     )
     ramp_up_time = 0.1
-    bending_sim.add_forcing_to(
-        arm
-    ).using(
+    bending_sim.add_forcing_to(arm).using(
         RodVirtualMuscleParallelConnection,
         vectors_to_control_points_from_rod_elements,
         start_element_connection_idx=0,
-        end_element_connection_idx=n_elem-1,
+        end_element_connection_idx=n_elem - 1,
         virtual_muscle=muscle,
-        activation_function=lambda t:min(t/ramp_up_time,1),
+        activation_function=lambda t: min(t / ramp_up_time, 1),
     )
 
-    bending_sim.add_forcing_to(
-        arm
-    ).using(
+    bending_sim.add_forcing_to(arm).using(
         RodVirtualMuscleParallelConnection,
-        np.zeros((n_elem,1,3)),
+        np.zeros((n_elem, 1, 3)),
         start_element_connection_idx=0,
-        end_element_connection_idx=n_elem-1,
+        end_element_connection_idx=n_elem - 1,
         virtual_muscle=spine,
-        activation_function=lambda t:0,
+        activation_function=lambda t: 0,
     )
-    #constrain arm base
+    # constrain arm base
     bending_sim.constrain(arm).using(
-        FixedConstraint,
-        constrained_position_idx=(0,),
-        constrained_director_idx=(0,)
+        FixedConstraint, constrained_position_idx=(0,), constrained_director_idx=(0,)
     )
 
     # Add callback functions for plotting position of the rod later on
@@ -148,37 +153,28 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, bending_sim, final_time, total_steps)
 
-    t = np.array(arm_post_processing_dict["time"]) 
-
-    datafile = PovraySceneDataFile(
-        "arm_bending", times=t
-    )
+    scene = Scene(rendering_fps, background_color=[1, 1, 1, 0])
     # add arm data
-    datafile.add_rod_group("arm", [arm_post_processing_dict])
-    datafile.add_rod_group("spine", [spine.callback_dict])
-    datafile.add_rod_group("muscle", [muscle.callback_dict])
-
-    # create new scene
-    class ArmAppearence(DefaultAppearence):
-        def __init__(self) -> None:
-            DefaultAppearence.__init__(self)
-
-        def rod_groups(self,name,frame):
-            if name == "arm":
-                return 0.45,0.39,1,0.8
-            elif name == "spine":
-                return 0,0,0,0
-            else:
-                return 1,0,0,0
-            
-    scene = PovrayScene(FPS=20, appearence=ArmAppearence())
+    scene_arm = SceneRod("arm", arm_post_processing_dict)
+    scene_arm.transmit = 0.8
+    scene_arm.precision = 5
+    scene.append(scene_arm)
+    scene_spine = SceneRod("spine", spine.callback_dict)
+    scene_spine.color = [0, 0, 0]
+    scene_spine.shadow = False
+    scene_spine.precision = 5
+    scene.append(scene_spine)
+    scene_muscle = SceneRod("muscle", muscle.callback_dict)
+    scene_muscle.color = [1, 0, 0]
+    scene_muscle.shadow = False
+    scene_muscle.precision = 5
+    scene.append(scene_muscle)
 
     # Add camera
-    location = [0, -base_length/2, 5*base_length]
     camera_id = scene.add_camera(
-        location=location,
+        location=[0, -base_length / 2, 5 * base_length],
         angle=30,
-        look_at=[0.0, -base_length/2, 0.0],
+        look_at=[0.0, -base_length / 2, 0.0],
         sky=[0, 1, 0],
         name="",
     )
@@ -186,16 +182,14 @@ if __name__ == "__main__":
     # add light
     scene.add_light(
         camera_id=camera_id,
-        location=location,
+        location=[base_length, 5 * base_length, 5 * base_length],
         color=[1, 1, 1],
     )
-
-    # add simulation objects to scene
-    scene.add_simulation_data(data=datafile.data_dict())
 
     # render scene
     scene.render_video(
         output_images_directory="data",
         rendering_name="arm_bending",
+        final_time=final_time,
         multiprocessing_flag=True,
     )

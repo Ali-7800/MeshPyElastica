@@ -1,16 +1,16 @@
 import numpy as np
 import os
 from elastica import *
-from elastica._linalg import _batch_product_i_ik_to_k
 import pyvista as pv
 from mesh_pyelastica import (
-    Geometry,
-    DynamicMeshCallBack,
     GeneralRigidBody,
     GeneralRigidBodyPlaneContact,
+    SceneDynamicMesh,
 )
-from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
+import svt
+from collections import defaultdict
 import matplotlib.pyplot as plt
+
 
 class ContactCallBack(CallBackBaseClass):
     """ """
@@ -31,10 +31,18 @@ class ContactCallBack(CallBackBaseClass):
             self.callback_params["time"].append(time)
             self.callback_params["step"].append(current_step)
             self.callback_params["position"].append(system.position_collection.copy())
-            self.callback_params["velocity"].append(system.velocity_collection.copy()[:,0])
-            self.callback_params["omega"].append(system.omega_collection.copy()[:,0])
-            self.callback_params["directors"].append(system.director_collection.copy()[...,0])
-            self.callback_params["vertices"].append(system.position_collection+system.director_collection[..., 0].T @ (system.mesh.points.T-system.center_of_mass))
+            self.callback_params["velocity"].append(
+                system.velocity_collection.copy()[:, 0]
+            )
+            self.callback_params["omega"].append(system.omega_collection.copy()[:, 0])
+            self.callback_params["directors"].append(
+                system.director_collection.copy()[..., 0]
+            )
+            self.callback_params["vertices"].append(
+                system.position_collection
+                + system.director_collection[..., 0].T
+                @ (system.mesh.points.T - system.center_of_mass)
+            )
 
 
 class PlaneContactCase(BaseSystemCollection, Contact, Forcing, CallBacks, Damping):
@@ -44,7 +52,7 @@ class PlaneContactCase(BaseSystemCollection, Contact, Forcing, CallBacks, Dampin
 if __name__ == "__main__":
     contact_sim = PlaneContactCase()
 
-    final_time = 10
+    final_time = 5
     current_path = os.getcwd()
     save_folder = os.path.join(current_path, "data")
     os.makedirs(save_folder, exist_ok=True)
@@ -56,16 +64,19 @@ if __name__ == "__main__":
     step_skip = int(1.0 / (rendering_fps * time_step))
 
     # create cube
-    cube = GeneralRigidBody(position = np.array([0.0,0.0,1.0]),
-                                director=np.eye(3),
-                                density=1e1,
-                                mesh=pv.Box())
+    cube = GeneralRigidBody(
+        position=np.array([0.0, 0.0, 1.0]),
+        director=np.eye(3),
+        density=1e1,
+        mesh=pv.Box(),
+    )
     contact_sim.append(cube)
 
-    #create plane below cube
+    # create plane below cube
+    normal = np.array([0.0, 0.0, 1.0])
     plane = Plane(
         np.array([0.0, 0.0, 0.0]),
-        np.array([0.0, 0.0, 1.0]),
+        normal,
     )
 
     contact_sim.append(plane)
@@ -87,7 +98,7 @@ if __name__ == "__main__":
     )  # start cube with some velocity to show friction effects
 
     # Add gravity to cube
-    g=9.81
+    g = 9.81
     contact_sim.add_forcing_to(cube).using(
         GravityForces, acc_gravity=-g * np.array([0.0, 0.0, 1.0])
     )
@@ -109,13 +120,13 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, contact_sim, final_time, total_steps)
 
-    #plot results
+    # plot results
     t = np.array(cube_post_processing_dict["time"])
     omega = np.array(cube_post_processing_dict["omega"])
-    theta = np.cumsum(omega[:,2]*(1/rendering_fps))
-    final_angle = omega0**2/(6*mu*g) 
-    plt.plot(t,theta,"-",label="Angle")
-    plt.plot(t,final_angle+np.zeros_like(t),"--",label="Analytical Final Angle")
+    theta = np.cumsum(omega[:, 2] * (1 / rendering_fps))
+    final_angle = omega0**2 / (6 * mu * g)
+    plt.plot(t, theta, "-", label="Angle")
+    plt.plot(t, final_angle + np.zeros_like(t), "--", label="Analytical Final Angle")
 
     plt.title("Cube Angle vs Time")
     plt.grid()
@@ -125,48 +136,19 @@ if __name__ == "__main__":
     plt.savefig("plot_angle.png", dpi=300)
     plt.show()
 
-    datafile = PovraySceneDataFile(
-        "cube_rotation_friction_work",
-        times=t,
-    )
-    # add cube simulation data
-    datafile.add_dynamic_mesh("cube", cube, cube_post_processing_dict)
+    scene = svt.Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    cube = SceneDynamicMesh("cube", cube, cube_post_processing_dict)
+    cube.transmit = 0.5
+    scene.append(cube)
 
-    #add ground plane
-    datafile.add_static_mesh("ground_plane",Geometry(mesh=pv.Box((-15, 15, -15, 15, -0.1, 0.1))))
-
-    # create new scene
-    class CubeAppearence(DefaultAppearence):
-        def __init__(self) -> None:
-            DefaultAppearence.__init__(self)
-
-        def dynamic_mesh(self,name):
-            texture_path = None
-            normal_path = None
-            if "cube" in name:
-                def color_func(frame):
-                    def _color_func(face):
-                        #transparent red mesh
-                        return 0,[[1,0,0,0.5]]
-                    return _color_func
-            smooth_triangle = False
-            return texture_path,normal_path,color_func,smooth_triangle
-
-        def static_mesh(self,name):
-            texture_path = None
-            normal_path = None
-            def color_func(face):
-                #static mesh appearence
-                return 0,[[0.5,0.5,0.5,0]]
-            smooth_triangle = False
-            return texture_path,normal_path,color_func,smooth_triangle
-
-    scene = PovrayScene(FPS=20, appearence=CubeAppearence())
+    # add ground plane
+    scene_plane = svt.Plane("plane", normal, 0)
+    scene_plane.color = [0.5, 0.5, 0.5]
+    scene.append(scene_plane)
 
     # Add camera
-    location = [0, 0, 15]
     camera_id = scene.add_camera(
-        location=location,
+        location=[0, 0, 15],
         angle=30,
         look_at=[0.0, 0.0, 0.0],
         sky=[0, 1, 0],
@@ -176,16 +158,14 @@ if __name__ == "__main__":
     # add light
     scene.add_light(
         camera_id=camera_id,
-        location=location,
+        location=[10, 10, 20],
         color=[1, 1, 1],
     )
-
-    # add simulation objects to scene
-    scene.add_simulation_data(data=datafile.data_dict())
 
     # render scene
     scene.render_video(
         output_images_directory="data",
         rendering_name="cube_rotation_friction_work",
+        final_time=final_time,
         multiprocessing_flag=True,
     )

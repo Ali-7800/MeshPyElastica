@@ -12,17 +12,26 @@ def plot_catenary(
     """
     Catenary analytical solution from Routh, Edward John (1891). "Chapter X: On Strings". A Treatise on Analytical Statics. University Press.
     """
-    lowest_point = np.min(position[2,:])  # find the lowest point of the chain in the z-direction
-    horizontal_span = abs(position[1,-1]-position[1,0])
-    chain_length = _batch_norm(position[:,:-1]-position[:,1:]).sum()
-    x_catenary = np.linspace(-horizontal_span/2, horizontal_span/2, 100)
+    lowest_point = np.min(
+        position[2, :]
+    )  # find the lowest point of the chain in the z-direction
+    horizontal_span = abs(position[1, -1] - position[1, 0])
+    chain_length = _batch_norm(position[:, :-1] - position[:, 1:]).sum()
+    x_catenary = np.linspace(-horizontal_span / 2, horizontal_span / 2, 100)
 
     def f_catenary(x: float) -> float:
-        return np.sinh(horizontal_span/(2*x)) - chain_length/(2*x)
+        return np.sinh(horizontal_span / (2 * x)) - chain_length / (2 * x)
 
-    a = sci.optimize.fsolve(f_catenary, x0=horizontal_span/2)  # solve for a
+    a = sci.optimize.fsolve(f_catenary, x0=horizontal_span / 2)  # solve for a
     y_catenary = a * np.cosh(x_catenary / a) + lowest_point - a
-    plt.plot(position[1,:], position[2,:], label="Simulation", linewidth=3,marker="o", markersize=5)
+    plt.plot(
+        position[1, :],
+        position[2, :],
+        label="Simulation",
+        linewidth=3,
+        marker="o",
+        markersize=5,
+    )
     plt.plot(
         x_catenary,
         y_catenary,

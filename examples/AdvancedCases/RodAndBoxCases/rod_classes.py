@@ -112,6 +112,7 @@ class TargetPoseProportionalControl(NoForces):
 
         external_torques[..., index] -= orientation @ torque
 
+
 # Add callback functions for plotting position of the rod later on
 class ArmCallBack(CallBackBaseClass):
     """ """
@@ -130,8 +131,9 @@ class ArmCallBack(CallBackBaseClass):
             self.callback_params["step"].append(current_step)
             self.callback_params["position"].append(system.position_collection.copy())
             self.callback_params["radius"].append(system.radius.copy())
+            self.marker_callback_params["time"].append(time)
             self.marker_callback_params["radius"].append(
-                0.02 * np.ones_like(system.radius.copy())
+                0.02 * np.ones_like(system.radius.copy()[:-1])
             )
             self.marker_callback_params["position"].append(
                 _node_to_element_position(system.position_collection.copy())
@@ -198,18 +200,85 @@ class RodRigidBodyActivatableJoint(RodRigidBodyFixedJoint):
     def apply_forces(self, system_one, index_one, system_two, index_two, time):
 
         if self.on_flag[0] and (not self.properties_set):
-            #compute joint properties when on_flag is set to True and properties_set is set False
-            self.rest_rotation_matrix = system_one.director_collection[..., index_one]@system_two.director_collection[..., index_two].T
-            self.vector_to_point_from_CoM = system_two.director_collection[..., index_two]@(0.5*(system_one.position_collection[..., index_one+1]+system_one.position_collection[..., index_one])-system_two.position_collection[..., index_two])
+            # compute joint properties when on_flag is set to True and properties_set is set False
+            self.rest_rotation_matrix = (
+                system_one.director_collection[..., index_one]
+                @ system_two.director_collection[..., index_two].T
+            )
+            self.vector_to_point_from_CoM = system_two.director_collection[
+                ..., index_two
+            ] @ (
+                0.5
+                * (
+                    system_one.position_collection[..., index_one + 1]
+                    + system_one.position_collection[..., index_one]
+                )
+                - system_two.position_collection[..., index_two]
+            )
             self.properties_set = True
-        
-        if self.on_flag[0]:  
-            RodRigidBodyFixedJoint.apply_forces(self,system_one, index_one, system_two, index_two, time)
-        else:
-            self.properties_set = False #when the on_flag is set to False set properties_set to False so they are recomputed again once on_flag is True
-    
-    def apply_torques(self, system_one, index_one, system_two, index_two, time) -> None:
-        if self.on_flag[0]: 
-            return RodRigidBodyFixedJoint.apply_torques(self,system_one, index_one, system_two, index_two, time)
 
-    
+        if self.on_flag[0]:
+            RodRigidBodyFixedJoint.apply_forces(
+                self, system_one, index_one, system_two, index_two, time
+            )
+        else:
+            self.properties_set = False  # when the on_flag is set to False set properties_set to False so they are recomputed again once on_flag is True
+
+    def apply_torques(self, system_one, index_one, system_two, index_two, time) -> None:
+        if self.on_flag[0]:
+            return RodRigidBodyFixedJoint.apply_torques(
+                self, system_one, index_one, system_two, index_two, time
+            )
+
+
+target_idx = 1
+prev_idx = 0
+start_time = 0
+
+
+def linear_path_between_targets(
+    t: float, rod, target_set, normal_set, tangent_set, speed, activation, on_flag
+):
+    global prev_idx
+    global target_idx
+    global start_time
+    n_elem = rod.director_collection.shape[-1]
+    elem_position = 0.5 * (
+        rod.position_collection[..., n_elem - 1] + rod.position_collection[..., n_elem]
+    )
+    distance = np.linalg.norm(
+        target_set[target_idx] - target_set[target_idx - 1]
+    )  # distance between targets
+    if (
+        np.linalg.norm(elem_position - target_set[target_idx]) < 5e-3
+    ):  # if element position is close to target switch to new target
+        if target_idx < len(target_set) - 1:
+            print("Target changed!")
+        on_flag[0] = activation[target_idx]  # activate based on target
+        target_idx = min(target_idx + 1, len(target_set) - 1)  # new target idx
+        prev_idx = min(prev_idx + 1, len(target_set) - 1)  # prev target idx
+        start_time = t
+
+    factor = min(1, (t - start_time) / (distance / speed[target_idx - 1]))
+    position = target_set[target_idx] * (factor) + target_set[prev_idx] * (
+        1 - factor
+    )  # linear interpolation between previous and current target positions
+    normal = normal_set[target_idx] * (factor) + normal_set[prev_idx] * (
+        1 - factor
+    )  # linear interpolation between previous and current targets normals
+    normal /= np.linalg.norm(
+        normal
+    )  # normalize since interpolation is not guarnteed to be a unit vector
+    tangent = tangent_set[target_idx] * (factor) + tangent_set[prev_idx] * (
+        1 - factor
+    )  # linear interpolation between previous and current targets tangents
+    tangent /= np.linalg.norm(
+        tangent
+    )  # normalize since interpolation is not guarnteed to be a unit vector
+    binormal = np.cross(tangent, normal)
+    director = np.zeros((3, 3))
+    # create target director
+    director[0, ...] = normal
+    director[1, ...] = binormal
+    director[2, ...] = tangent
+    return position, director

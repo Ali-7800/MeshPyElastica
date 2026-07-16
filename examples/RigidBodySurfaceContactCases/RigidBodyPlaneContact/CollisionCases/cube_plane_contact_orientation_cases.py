@@ -3,12 +3,13 @@ import os
 from elastica import *
 import pyvista as pv
 from mesh_pyelastica import (
-    Geometry,
     DynamicMeshCallBack,
     GeneralRigidBody,
     GeneralRigidBodyPlaneContact,
+    SceneDynamicMesh,
 )
-from svt import PovraySceneDataFile, PovrayScene, DefaultAppearence
+import svt
+from collections import defaultdict
 
 
 class PlaneContactCase(BaseSystemCollection, Contact, Forcing, CallBacks, Damping):
@@ -30,39 +31,52 @@ if __name__ == "__main__":
     rendering_fps = 20
     step_skip = int(1.0 / (rendering_fps * time_step))
 
-    #ground plane
+    # ground plane
+    normal = np.array([0.0, 0.0, 1.0])
+    distance = 0.1
     plane = Plane(
-        np.array([0.0, 0.0, 0.1]),
-        np.array([0.0, 0.0, 1.0]),
+        distance * normal,
+        normal,
     )
 
     contact_sim.append(plane)
 
     # create cubes
     thetas = [
-        (0,0), #falls flat
-        (np.pi/3,0), #falls on edge then rotates to closest face
-        (np.pi/4,0), #falls on edge and balances there
-        (np.arctan(np.sqrt(2)),-np.pi/4), #falls on vertex and balances there
-        (np.pi/3,np.pi/4), #falls on vertex then balances on edge
-        (np.pi/3,np.pi/3), #falls on vertex then balances on face
+        (0, 0),  # falls flat
+        (np.pi / 3, 0),  # falls on edge then rotates to closest face
+        (np.pi / 4, 0),  # falls on edge and balances there
+        (np.arctan(np.sqrt(2)), -np.pi / 4),  # falls on vertex and balances there
+        (np.pi / 3, np.pi / 4),  # falls on vertex then balances on edge
+        (np.pi / 3, np.pi / 3),  # falls on vertex then balances on face
     ]
     cubes = []
     cubes_post_processing_dicts = []
-    for i,theta in enumerate(thetas):
-        theta_y,theta_z = theta
-        rotation_y =np.array([[np.cos(theta_y),0,np.sin(theta_y)],
-                              [0,1,0],
-                              [-np.sin(theta_y),0,np.cos(theta_y)]])
-        rotation_z = np.array([[np.cos(theta_z),-np.sin(theta_z),0],
-                               [np.sin(theta_z),np.cos(theta_z),0],
-                               [0,0,1]])
-        cubes.append(GeneralRigidBody(position = np.array([4*(i-0.5*len(thetas)+0.5),0,2.0]),
-                                director=(rotation_y@rotation_z).T,
-                                density=1e1,
-                                mesh=pv.Box()))
+    for i, theta in enumerate(thetas):
+        theta_y, theta_z = theta
+        rotation_y = np.array(
+            [
+                [np.cos(theta_y), 0, np.sin(theta_y)],
+                [0, 1, 0],
+                [-np.sin(theta_y), 0, np.cos(theta_y)],
+            ]
+        )
+        rotation_z = np.array(
+            [
+                [np.cos(theta_z), -np.sin(theta_z), 0],
+                [np.sin(theta_z), np.cos(theta_z), 0],
+                [0, 0, 1],
+            ]
+        )
+        cubes.append(
+            GeneralRigidBody(
+                position=np.array([4 * (i - 0.5 * len(thetas) + 0.5), 0, 2.0]),
+                director=(rotation_y @ rotation_z).T,
+                density=1e1,
+                mesh=pv.Box(),
+            )
+        )
         contact_sim.append(cubes[i])
-
 
         # add contact between cubes and plane
         contact_sim.detect_contact_between(cubes[i], plane).using(
@@ -77,7 +91,9 @@ if __name__ == "__main__":
         )
 
         # Add callback functions for plotting position of the cube rigid body later on
-        cubes_post_processing_dicts.append(defaultdict(list))  # list which collected data will be append
+        cubes_post_processing_dicts.append(
+            defaultdict(list)
+        )  # list which collected data will be append
         contact_sim.collect_diagnostics(cubes[i]).using(
             DynamicMeshCallBack,
             step_skip=step_skip,
@@ -91,48 +107,23 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, contact_sim, final_time, total_steps)
 
-    datafile = PovraySceneDataFile(
-        "cube_plane_contact", times=np.array(cubes_post_processing_dicts[0]["time"])
-    )
+    scene = svt.Scene(rendering_fps, background_color=[1, 1, 1, 0])
     # add cube mesh data
-    for i,cube in enumerate(cubes):
-        datafile.add_dynamic_mesh("cube_"+str(i), cubes[i], cubes_post_processing_dicts[i])
+    for i, cube in enumerate(cubes):
+        cube = SceneDynamicMesh(
+            "cube_" + str(i), cubes[i], cubes_post_processing_dicts[i]
+        )
+        cube.transmit = 0.5
+        scene.append(cube)
 
-    #add ground plane
-    datafile.add_static_mesh("ground_plane",Geometry(mesh=pv.Box((-15, 15, -2, 2, -0.1, 0.1))))
-
-    # create new scene
-    class CubeAppearence(DefaultAppearence):
-        def __init__(self) -> None:
-            DefaultAppearence.__init__(self)
-
-        def dynamic_mesh(self,name):
-            texture_path = None
-            normal_path = None
-            if "cube" in name:
-                def color_func(frame):
-                    def _color_func(face):
-                        #transparent red mesh
-                        return 0,[[1,0,0,0.5]]
-                    return _color_func
-            smooth_triangle = False
-            return texture_path,normal_path,color_func,smooth_triangle
-
-        def static_mesh(self,name):
-            texture_path = None
-            normal_path = None
-            def color_func(face):
-                #static mesh appearence
-                return 0,[[0.5,0.5,0.5,0]]
-            smooth_triangle = False
-            return texture_path,normal_path,color_func,smooth_triangle
-
-    scene = PovrayScene(FPS=20, appearence=CubeAppearence())
+    # add ground plane
+    scene_plane = svt.Plane("ground_plane", normal, distance)
+    scene_plane.color = [0.5, 0.5, 0.5]
+    scene.append(scene_plane)
 
     # Add camera
-    location = [0, 60, 10]
     camera_id = scene.add_camera(
-        location=location,
+        location=[0, 60, 5],
         angle=30,
         look_at=[0.0, 0.0, 0.0],
         sky=[0, 0, 1],
@@ -142,16 +133,14 @@ if __name__ == "__main__":
     # add light
     scene.add_light(
         camera_id=camera_id,
-        location=location,
+        location=[0, 60, 20],
         color=[1, 1, 1],
     )
-
-    # add simulation objects to scene
-    scene.add_simulation_data(data=datafile.data_dict())
 
     # render scene
     scene.render_video(
         output_images_directory="data",
         rendering_name="cube_plane_contact",
+        final_time=final_time,
         multiprocessing_flag=True,
     )

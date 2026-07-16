@@ -1,9 +1,12 @@
 from elastica.callback_functions import CallBackBaseClass
 
+
 class BoxCallBack(CallBackBaseClass):
     """ """
 
-    def __init__(self, step_skip: int, callback_params: dict,box_rendering_mesh, **kwargs):
+    def __init__(
+        self, step_skip: int, callback_params: dict, box_rendering_mesh, **kwargs
+    ):
         CallBackBaseClass.__init__(self)
         self.every = step_skip
         self.callback_params = callback_params
@@ -21,4 +24,8 @@ class BoxCallBack(CallBackBaseClass):
             self.callback_params["step"].append(current_step)
             self.callback_params["position"].append(system.position_collection.copy())
             self.callback_params["directors"].append(system.director_collection.copy())
-            self.callback_params["vertices"].append(system.position_collection+system.director_collection[..., 0].T @ (self.box_rendering_mesh.points.T-system.center_of_mass))
+            self.callback_params["vertices"].append(
+                system.position_collection
+                + system.director_collection[..., 0].T
+                @ (self.box_rendering_mesh.points.T - system.center_of_mass)
+            )
