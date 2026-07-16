@@ -136,7 +136,7 @@ class GeneralRigidBody(Geometry, RigidBodyBase, _RigidRodSymplecticStepperMixin)
             centroid = (p0 + p1 + p2) / 4.0
             x, y, z = centroid
 
-            I = m * np.array(
+            inertia_component = m * np.array(
                 [
                     [y * y + z * z, -x * y, -x * z],
                     [-x * y, x * x + z * z, -y * z],
@@ -144,7 +144,7 @@ class GeneralRigidBody(Geometry, RigidBodyBase, _RigidRodSymplecticStepperMixin)
                 ]
             )
 
-            inertia += I
+            inertia += inertia_component
 
         mass = density * volume
 

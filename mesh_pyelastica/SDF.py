@@ -719,13 +719,13 @@ class SDF:
                 lxy = np.sqrt(px * px + qy * qy)
                 k = lxy - circular_arc_radius
 
-                l = np.sqrt(k * k + pz * pz)
+                m = np.sqrt(k * k + pz * pz)
 
-                d[i] = l - tube_radius
+                d[i] = m - tube_radius
 
                 # ---- gradient ----
 
-                if l > eps:
+                if m > eps:
 
                     dk_dx = px / (lxy + eps)
                     dk_dy = 0.0
@@ -733,9 +733,9 @@ class SDF:
                     if ay > 0.0:
                         dk_dy = (qy / (lxy + eps)) * np.sign(py)
 
-                    nx[i] = (k / l) * dk_dx
-                    ny[i] = (k / l) * dk_dy
-                    nz[i] = pz / l
+                    nx[i] = (k / m) * dk_dx
+                    ny[i] = (k / m) * dk_dy
+                    nz[i] = pz / m
 
                 # normalize gradient
 

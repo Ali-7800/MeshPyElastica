@@ -98,9 +98,10 @@ class SceneSphere(Sphere):
         radius = np.array(post_processing_dict["radius"])  # shape: (T,)
 
         position_callable = interpolate.interp1d(times, position, axis=0)
-        radius_callable = lambda t: np.float64(
-            interpolate.interp1d(times, radius, axis=0)(t)
-        )
+
+        def radius_callable(t):
+            return np.float64(interpolate.interp1d(times, radius, axis=0)(t))
+
         super().__init__(name, position_callable, radius_callable)
 
 
@@ -140,9 +141,9 @@ class SceneCylinder(Cylinder):
 
         position_1_callable = interpolate.interp1d(times, position[..., 0], axis=0)
         position_2_callable = interpolate.interp1d(times, position[..., 1], axis=0)
-        radius_callable = lambda t: np.float64(
-            interpolate.interp1d(times, radius, axis=0)(t)
-        )
+
+        def radius_callable(t):
+            return np.float64(interpolate.interp1d(times, radius, axis=0)(t))
 
         super().__init__(
             name,

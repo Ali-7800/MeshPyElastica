@@ -1129,12 +1129,12 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(RodGeneralSurfaceContact):
             0.0
         )
 
-        static_rolling_torque_contacts = _batch_matvec(
-            director_collection,
-            _batch_cross(
-                torque_arm, static_friction_force_along_rolling_direction_contacts
-            ),
-        )
+        # static_rolling_torque_contacts = _batch_matvec(
+        #     director_collection,
+        #     _batch_cross(
+        #         torque_arm, static_friction_force_along_rolling_direction_contacts
+        #     ),
+        # )
 
         # add up contribution from all contacts
 

@@ -162,148 +162,148 @@ class Geometry:
         pyvista_plotter.add_legend(bcolor="w", face=None)
         pyvista_plotter.show()
 
-    def generate_radially_symmetric_cylindrical_SDF_from_mesh(
-        self, z_axis, z_start, z_end, n_z, eps, z_distribution=None
-    ):
-        z = _batch_product_i_ik_to_k(z_axis, self.mesh.points.T)
-        r = _batch_norm(self.mesh.points.T - _batch_product_i_k_to_ik(z_axis, z))
-        L = z_end - z_start
-        if z_distribution == None:
-            z_ = np.linspace(-L / 2, L / 2, n_z)
-            dz = z_[1] - z_[0]
-            r_ = np.zeros_like(z_)
-            for i, zi in enumerate(z_[1:-1]):
-                segment = abs(z - z_start - L / 2 - zi) < eps
-                count = 0
-                while np.sum(segment) < 1:
-                    count += 1
-                    segment = abs(z - z_start - L / 2 - zi) < eps * 2**count
-                r_[i + 1] = r[segment].mean()
-            r_ = np.array(r_)
+    # def generate_radially_symmetric_cylindrical_SDF_from_mesh(
+    #     self, z_axis, z_start, z_end, n_z, eps, z_distribution=None
+    # ):
+    #     z = _batch_product_i_ik_to_k(z_axis, self.mesh.points.T)
+    #     r = _batch_norm(self.mesh.points.T - _batch_product_i_k_to_ik(z_axis, z))
+    #     L = z_end - z_start
+    #     if z_distribution == None:
+    #         z_ = np.linspace(-L / 2, L / 2, n_z)
+    #         dz = z_[1] - z_[0]
+    #         r_ = np.zeros_like(z_)
+    #         for i, zi in enumerate(z_[1:-1]):
+    #             segment = abs(z - z_start - L / 2 - zi) < eps
+    #             count = 0
+    #             while np.sum(segment) < 1:
+    #                 count += 1
+    #                 segment = abs(z - z_start - L / 2 - zi) < eps * 2**count
+    #             r_[i + 1] = r[segment].mean()
+    #         r_ = np.array(r_)
 
-            @njit(cache=True)
-            def interpolated_function(z_val, theta):
-                z_normalized = (z_val + L / 2) / dz
-                z_down = np.maximum(np.minimum(np.floor(z_normalized), n_z - 1), 0)
-                z_up = np.minimum(z_down + 1, n_z - 1)
-                t = z_normalized - z_down
-                r_val = (1 - t) * r_[z_down.astype(np.int64)] + (t) * r_[
-                    z_up.astype(np.int64)
-                ]
-                x_val = r_val * np.cos(theta)
-                y_val = r_val * np.sin(theta)
-                z_val = np.zeros_like(theta) + dz
-                mag = np.sqrt(x_val**2 + y_val**2 + z_val**2)
-                return r_val, x_val / mag, y_val / mag, z_val / mag
+    #         @njit(cache=True)
+    #         def interpolated_function(z_val, theta):
+    #             z_normalized = (z_val + L / 2) / dz
+    #             z_down = np.maximum(np.minimum(np.floor(z_normalized), n_z - 1), 0)
+    #             z_up = np.minimum(z_down + 1, n_z - 1)
+    #             t = z_normalized - z_down
+    #             r_val = (1 - t) * r_[z_down.astype(np.int64)] + (t) * r_[
+    #                 z_up.astype(np.int64)
+    #             ]
+    #             x_val = r_val * np.cos(theta)
+    #             y_val = r_val * np.sin(theta)
+    #             z_val = np.zeros_like(theta) + dz
+    #             mag = np.sqrt(x_val**2 + y_val**2 + z_val**2)
+    #             return r_val, x_val / mag, y_val / mag, z_val / mag
 
-        else:
-            z_ = -L / 2 + L * z_distribution
-            r_ = np.zeros_like(z_)
-            for i, zi in enumerate(z_[1:-1]):
-                segment = abs(z - z_start - L / 2 - zi) < eps
-                count = 0
-                while np.sum(segment) < 1:
-                    count += 1
-                    segment = abs(z - z_start - L / 2 - zi) < eps * 2**count
-                r_[i + 1] = r[segment].mean()
-            r_ = np.array(r_)
+    #     else:
+    #         z_ = -L / 2 + L * z_distribution
+    #         r_ = np.zeros_like(z_)
+    #         for i, zi in enumerate(z_[1:-1]):
+    #             segment = abs(z - z_start - L / 2 - zi) < eps
+    #             count = 0
+    #             while np.sum(segment) < 1:
+    #                 count += 1
+    #                 segment = abs(z - z_start - L / 2 - zi) < eps * 2**count
+    #             r_[i + 1] = r[segment].mean()
+    #         r_ = np.array(r_)
 
-            @njit(cache=True)
-            def interpolated_function(z_val, theta):
-                z_normalized = np.maximum(np.minimum(z_val + L / 2, L), 0)
-                z_up = np.minimum(z_down + 1, n_z - 1)
-                t = z_normalized - z_down
-                r_val = (1 - t) * r_[z_down.astype(np.int64)] + (t) * r_[
-                    z_up.astype(np.int64)
-                ]
-                x_val = r_val * np.cos(theta)
-                y_val = r_val * np.sin(theta)
-                z_val = np.zeros_like(theta) + dz
-                mag = np.sqrt(x_val**2 + y_val**2 + z_val**2)
-                return r_val, x_val / mag, y_val / mag, z_val / mag
+    #         @njit(cache=True)
+    #         def interpolated_function(z_val, theta):
+    #             z_normalized = np.maximum(np.minimum(z_val + L / 2, L), 0)
+    #             z_up = np.minimum(z_down + 1, n_z - 1)
+    #             t = z_normalized - z_down
+    #             r_val = (1 - t) * r_[z_down.astype(np.int64)] + (t) * r_[
+    #                 z_up.astype(np.int64)
+    #             ]
+    #             x_val = r_val * np.cos(theta)
+    #             y_val = r_val * np.sin(theta)
+    #             z_val = np.zeros_like(theta) + dz
+    #             mag = np.sqrt(x_val**2 + y_val**2 + z_val**2)
+    #             return r_val, x_val / mag, y_val / mag, z_val / mag
 
-        return interpolated_function
+    #     return interpolated_function
 
-    def generate_cylindrical_SDF_from_mesh(
-        self, z_axis, x_axis, z_start, z_end, n_z, n_theta, eps
-    ):
-        assert np.dot(x_axis, z_axis) < 1e-6  # needs to be orthogonal
-        y_axis = np.cross(z_axis, x_axis)
-        z = _batch_product_i_ik_to_k(z_axis, self.mesh.points.T)
-        radial_vector = self.mesh.points.T - _batch_product_i_k_to_ik(z_axis, z)
-        r = _batch_norm(radial_vector)
-        theta = np.arctan2(
-            _batch_product_i_ik_to_k(y_axis, radial_vector),
-            _batch_product_i_ik_to_k(x_axis, radial_vector),
-        )
-        L = z_end - z_start
-        z_ = np.linspace(-L / 2, L / 2, n_z)
-        theta_ = np.linspace(-np.pi, np.pi, n_theta)
-        dtheta = theta_[1] - theta_[0]
-        dz = z_[1] - z_[0]
-        r_ = np.zeros((n_z, n_theta))
-        print("Generating interpolation function:")
-        for i, zi in tqdm(enumerate(z_[1:-1])):
-            for j, thetaj in enumerate(theta_):
-                segment = (abs(z - z_start - L / 2 - zi) < eps) * (
-                    abs(theta - thetaj) < eps
-                )
-                count = 0
-                while np.sum(segment) < 1:
-                    count += 1
-                    segment = (abs(z - z_start - L / 2 - zi) < eps * 2**count) * (
-                        abs(theta - thetaj) < eps * 2**count
-                    )
-                r_[i + 1, j] += r[segment].mean()
+    # def generate_cylindrical_SDF_from_mesh(
+    #     self, z_axis, x_axis, z_start, z_end, n_z, n_theta, eps
+    # ):
+    #     assert np.dot(x_axis, z_axis) < 1e-6  # needs to be orthogonal
+    #     y_axis = np.cross(z_axis, x_axis)
+    #     z = _batch_product_i_ik_to_k(z_axis, self.mesh.points.T)
+    #     radial_vector = self.mesh.points.T - _batch_product_i_k_to_ik(z_axis, z)
+    #     r = _batch_norm(radial_vector)
+    #     theta = np.arctan2(
+    #         _batch_product_i_ik_to_k(y_axis, radial_vector),
+    #         _batch_product_i_ik_to_k(x_axis, radial_vector),
+    #     )
+    #     L = z_end - z_start
+    #     z_ = np.linspace(-L / 2, L / 2, n_z)
+    #     theta_ = np.linspace(-np.pi, np.pi, n_theta)
+    #     dtheta = theta_[1] - theta_[0]
+    #     dz = z_[1] - z_[0]
+    #     r_ = np.zeros((n_z, n_theta))
+    #     print("Generating interpolation function:")
+    #     for i, zi in tqdm(enumerate(z_[1:-1])):
+    #         for j, thetaj in enumerate(theta_):
+    #             segment = (abs(z - z_start - L / 2 - zi) < eps) * (
+    #                 abs(theta - thetaj) < eps
+    #             )
+    #             count = 0
+    #             while np.sum(segment) < 1:
+    #                 count += 1
+    #                 segment = (abs(z - z_start - L / 2 - zi) < eps * 2**count) * (
+    #                     abs(theta - thetaj) < eps * 2**count
+    #                 )
+    #             r_[i + 1, j] += r[segment].mean()
 
-        @njit(cache=True)
-        def interpolated_function(z_val, theta):
-            z_normalized = (z_val + L / 2) / dz
-            z_down = np.maximum(np.minimum(np.floor(z_normalized), n_z - 1), 0).astype(
-                np.int64
-            )
-            z_up = np.minimum(z_down + 1, n_z - 1).astype(np.int64)
-            theta_normalized = theta / dtheta
-            theta_down = np.maximum(
-                np.minimum(np.floor(theta_normalized), n_theta - 1), 0
-            ).astype(np.int64)
-            theta_up = np.minimum(theta_down + 1, n_theta - 1).astype(np.int64)
-            w11 = (z_up - z_normalized) * (theta_up - theta_normalized)
-            w12 = (z_up - z_normalized) * (theta_normalized - theta_down)
-            w21 = (z_normalized - z_down) * (theta_up - theta_normalized)
-            w22 = (z_normalized - z_down) * (theta_normalized - theta_down)
-            # bilinear interpolation
-            r_val = np.zeros_like(z_val)
-            x_val = np.zeros_like(z_val)
-            y_val = np.zeros_like(z_val)
-            z_val = np.zeros_like(z_val)
-            b_3 = dz
-            for i in range(len(z_val)):
-                r_val[i] = (
-                    w11[i] * r_[z_down[i], theta_down[i]]
-                    + w12[i] * r_[z_down[i], theta_up[i]]
-                    + w21[i] * r_[z_up[i], theta_down[i]]
-                    + w22[i] * r_[z_up[i], theta_up[i]]
-                )
-                a_1 = r_[z_down[i], theta_up[i]] * np.cos(theta_up[i] * dtheta) - r_[
-                    z_down[i], theta_down[i]
-                ] * np.cos(theta_down[i] * dtheta)
-                a_2 = r_[z_down[i], theta_up[i]] * np.sin(theta_up[i] * dtheta) - r_[
-                    z_down[i], theta_down[i]
-                ] * np.sin(theta_down[i] * dtheta)
-                b_1 = (
-                    r_[z_up[i], theta_down[i]] - r_[z_down[i], theta_down[i]]
-                ) * np.cos(theta_down[i] * dtheta)
-                b_2 = (
-                    r_[z_up[i], theta_down[i]] - r_[z_down[i], theta_down[i]]
-                ) * np.sin(theta_down[i] * dtheta)
-                x_val[i] = a_2 * b_3
-                y_val[i] = -a_1 * b_3
-                z_val[i] = a_1 * b_2 - a_2 * b_1
-            mag = np.sqrt(x_val**2 + y_val**2 + z_val**2)
-            return r_val, x_val / mag, y_val / mag, z_val / mag
+    #     @njit(cache=True)
+    #     def interpolated_function(z_val, theta):
+    #         z_normalized = (z_val + L / 2) / dz
+    #         z_down = np.maximum(np.minimum(np.floor(z_normalized), n_z - 1), 0).astype(
+    #             np.int64
+    #         )
+    #         z_up = np.minimum(z_down + 1, n_z - 1).astype(np.int64)
+    #         theta_normalized = theta / dtheta
+    #         theta_down = np.maximum(
+    #             np.minimum(np.floor(theta_normalized), n_theta - 1), 0
+    #         ).astype(np.int64)
+    #         theta_up = np.minimum(theta_down + 1, n_theta - 1).astype(np.int64)
+    #         w11 = (z_up - z_normalized) * (theta_up - theta_normalized)
+    #         w12 = (z_up - z_normalized) * (theta_normalized - theta_down)
+    #         w21 = (z_normalized - z_down) * (theta_up - theta_normalized)
+    #         w22 = (z_normalized - z_down) * (theta_normalized - theta_down)
+    #         # bilinear interpolation
+    #         r_val = np.zeros_like(z_val)
+    #         x_val = np.zeros_like(z_val)
+    #         y_val = np.zeros_like(z_val)
+    #         z_val = np.zeros_like(z_val)
+    #         b_3 = dz
+    #         for i in range(len(z_val)):
+    #             r_val[i] = (
+    #                 w11[i] * r_[z_down[i], theta_down[i]]
+    #                 + w12[i] * r_[z_down[i], theta_up[i]]
+    #                 + w21[i] * r_[z_up[i], theta_down[i]]
+    #                 + w22[i] * r_[z_up[i], theta_up[i]]
+    #             )
+    #             a_1 = r_[z_down[i], theta_up[i]] * np.cos(theta_up[i] * dtheta) - r_[
+    #                 z_down[i], theta_down[i]
+    #             ] * np.cos(theta_down[i] * dtheta)
+    #             a_2 = r_[z_down[i], theta_up[i]] * np.sin(theta_up[i] * dtheta) - r_[
+    #                 z_down[i], theta_down[i]
+    #             ] * np.sin(theta_down[i] * dtheta)
+    #             b_1 = (
+    #                 r_[z_up[i], theta_down[i]] - r_[z_down[i], theta_down[i]]
+    #             ) * np.cos(theta_down[i] * dtheta)
+    #             b_2 = (
+    #                 r_[z_up[i], theta_down[i]] - r_[z_down[i], theta_down[i]]
+    #             ) * np.sin(theta_down[i] * dtheta)
+    #             x_val[i] = a_2 * b_3
+    #             y_val[i] = -a_1 * b_3
+    #             z_val[i] = a_1 * b_2 - a_2 * b_1
+    #         mag = np.sqrt(x_val**2 + y_val**2 + z_val**2)
+    #         return r_val, x_val / mag, y_val / mag, z_val / mag
 
-        return interpolated_function
+    #     return interpolated_function
 
     def generate_mesh_from_SDF(self, bounds, number_of_points):
         if self.SDF is None:
