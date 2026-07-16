@@ -1,10 +1,10 @@
 from elastica.contact_forces import NoContact, common_check_systems_validity
-from elastica.typing import RodType,RigidBodyType
-from elastica.rigidbody.rigid_body import RigidBodyBase
+from elastica.typing import RodType, RigidBodyType
+from elastica.rigidbody.rigid_body_base import RigidBodyBase
 from typing import Type
 from numba import njit
 import numpy as np
-from mesh_pyelastica.mesh_contact_utils import _find_points_in_cylinder
+from mesh_pyelastica.contact.mesh_contact_utils import _find_points_in_cylinder
 from elastica._linalg import (
     _batch_cross,
     _batch_norm,
@@ -164,8 +164,14 @@ class RodRigidBodyCircularHoleContact(NoContact):
         elastic_force = -k * elements_to_hole_center_in_radial_direction
 
         contact_points_to_system_two_center = element_position - system_two_position
-        contact_points_velocity = system_two_velocity - _batch_vec_oneD_vec_cross(contact_points_to_system_two_center,system_two_director.T@system_two_omega)
-        damping_force = nu*(contact_points_velocity-_node_to_element_velocity(system_one_mass,system_one_velocity_collection))
+        contact_points_velocity = system_two_velocity - _batch_vec_oneD_vec_cross(
+            contact_points_to_system_two_center,
+            system_two_director.T @ system_two_omega,
+        )
+        damping_force = nu * (
+            contact_points_velocity
+            - _node_to_element_velocity(system_one_mass, system_one_velocity_collection)
+        )
 
         total_force = elastic_force + damping_force
         total_force[
@@ -176,7 +182,9 @@ class RodRigidBodyCircularHoleContact(NoContact):
         ] = 0.0  # elements not penetrating the hole have no force applied on them
         _elements_to_nodes_inplace(total_force, system_one_external_forces)
         system_two_external_forces[:, 0] += np.sum(-total_force, axis=1)
-        system_two_external_torques[:, 0] += system_two_director @ np.sum(_batch_cross(contact_points_to_system_two_center, -total_force), axis=1)
+        system_two_external_torques[:, 0] += system_two_director @ np.sum(
+            _batch_cross(contact_points_to_system_two_center, -total_force), axis=1
+        )
 
 
 class RodRigidBodyCircularPathHoleContact(NoContact):
@@ -330,8 +338,16 @@ class RodRigidBodyCircularPathHoleContact(NoContact):
             )[0]
             elastic_force = -k * elements_to_hole_center_in_radial_direction
             contact_points_to_system_two_center = element_position - system_two_position
-            contact_points_velocity = system_two_velocity - _batch_vec_oneD_vec_cross(contact_points_to_system_two_center,system_two_director.T@system_two_omega)
-            damping_force = nu*(contact_points_velocity-_node_to_element_velocity(system_one_mass,system_one_velocity_collection))
+            contact_points_velocity = system_two_velocity - _batch_vec_oneD_vec_cross(
+                contact_points_to_system_two_center,
+                system_two_director.T @ system_two_omega,
+            )
+            damping_force = nu * (
+                contact_points_velocity
+                - _node_to_element_velocity(
+                    system_one_mass, system_one_velocity_collection
+                )
+            )
 
             total_force = elastic_force + damping_force
             total_force[
@@ -345,8 +361,9 @@ class RodRigidBodyCircularPathHoleContact(NoContact):
             ] = 0.0  # elements penetrating the hole very far away should have no force applied on them
             _elements_to_nodes_inplace(total_force, system_one_external_forces)
             system_two_external_forces[:, 0] += np.sum(-total_force, axis=1)
-            system_two_external_torques[:, 0] += system_two_director @ np.sum(_batch_cross(contact_points_to_system_two_center, -total_force), axis=1)
-
+            system_two_external_torques[:, 0] += system_two_director @ np.sum(
+                _batch_cross(contact_points_to_system_two_center, -total_force), axis=1
+            )
 
 
 class RodRigidBodyQuadrilateralHoleContact(NoContact):
@@ -537,17 +554,46 @@ class RodRigidBodyQuadrilateralHoleContact(NoContact):
         elements_outside_hole_idx = np.where(
             np.abs(distance_in_axis_direction) > hole_length / 2
         )[0]
-        elements_to_hole_center_in_radial_direction = (elements_to_hole_center- _batch_product_i_k_to_ik(hole_axis_world , distance_in_axis_direction))
-        elements_to_hole_center_in_direction_one = _batch_product_i_ik_to_k(direction_one_world,elements_to_hole_center_in_radial_direction)
-        elements_penetration_direction_one = (length_one-system_one_radius-np.abs(elements_to_hole_center_in_direction_one))
-        direction_one_penetration_idx = np.where((elements_penetration_direction_one < surface_tol)* (elements_penetration_direction_one > -penetration_depth))[0]
-        elements_to_hole_center_in_direction_two = _batch_product_i_ik_to_k(direction_two_world,elements_to_hole_center_in_radial_direction)
-        elements_penetration_direction_two = (length_two- system_one_radius- np.abs(elements_to_hole_center_in_direction_two))
-        direction_two_penetration_idx = np.where((elements_penetration_direction_two < surface_tol)* (elements_penetration_direction_two > -penetration_depth))[0]
+        elements_to_hole_center_in_radial_direction = (
+            elements_to_hole_center
+            - _batch_product_i_k_to_ik(hole_axis_world, distance_in_axis_direction)
+        )
+        elements_to_hole_center_in_direction_one = _batch_product_i_ik_to_k(
+            direction_one_world, elements_to_hole_center_in_radial_direction
+        )
+        elements_penetration_direction_one = (
+            length_one
+            - system_one_radius
+            - np.abs(elements_to_hole_center_in_direction_one)
+        )
+        direction_one_penetration_idx = np.where(
+            (elements_penetration_direction_one < surface_tol)
+            * (elements_penetration_direction_one > -penetration_depth)
+        )[0]
+        elements_to_hole_center_in_direction_two = _batch_product_i_ik_to_k(
+            direction_two_world, elements_to_hole_center_in_radial_direction
+        )
+        elements_penetration_direction_two = (
+            length_two
+            - system_one_radius
+            - np.abs(elements_to_hole_center_in_direction_two)
+        )
+        direction_two_penetration_idx = np.where(
+            (elements_penetration_direction_two < surface_tol)
+            * (elements_penetration_direction_two > -penetration_depth)
+        )[0]
 
         elastic_force = np.zeros_like(element_position)
-        elastic_force[:, direction_one_penetration_idx] += (k* _batch_product_i_k_to_ik(direction_one_world,elements_penetration_direction_one[direction_one_penetration_idx])
-                                                            * np.sign(elements_to_hole_center_in_direction_one[direction_one_penetration_idx]))
+        elastic_force[:, direction_one_penetration_idx] += (
+            k
+            * _batch_product_i_k_to_ik(
+                direction_one_world,
+                elements_penetration_direction_one[direction_one_penetration_idx],
+            )
+            * np.sign(
+                elements_to_hole_center_in_direction_one[direction_one_penetration_idx]
+            )
+        )
         elastic_force[:, direction_two_penetration_idx] += (
             k
             * _batch_product_i_k_to_ik(
@@ -560,14 +606,23 @@ class RodRigidBodyQuadrilateralHoleContact(NoContact):
         )
 
         contact_points_to_system_two_center = element_position - system_two_position
-        contact_points_velocity = system_two_velocity - _batch_vec_oneD_vec_cross(contact_points_to_system_two_center,system_two_director.T@system_two_omega)
-        damping_force = nu*(contact_points_velocity-_node_to_element_velocity(system_one_mass,system_one_velocity_collection))
+        contact_points_velocity = system_two_velocity - _batch_vec_oneD_vec_cross(
+            contact_points_to_system_two_center,
+            system_two_director.T @ system_two_omega,
+        )
+        damping_force = nu * (
+            contact_points_velocity
+            - _node_to_element_velocity(system_one_mass, system_one_velocity_collection)
+        )
 
         total_force = elastic_force + damping_force
 
         total_force = elastic_force  # should add damping force
-        total_force[..., elements_outside_hole_idx] = 0.0  # elements outside hole have no force applied on them
+        total_force[
+            ..., elements_outside_hole_idx
+        ] = 0.0  # elements outside hole have no force applied on them
         _elements_to_nodes_inplace(total_force, system_one_external_forces)
         system_two_external_forces[:, 0] += np.sum(-total_force, axis=1)
-        system_two_external_torques[:, 0] += system_two_director @ np.sum(_batch_cross(contact_points_to_system_two_center, -total_force), axis=1)
-
+        system_two_external_torques[:, 0] += system_two_director @ np.sum(
+            _batch_cross(contact_points_to_system_two_center, -total_force), axis=1
+        )

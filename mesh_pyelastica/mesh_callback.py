@@ -18,11 +18,15 @@ class DynamicMeshCallBack(CallBackBaseClass):
         system,
         time,
         current_step: int,
-    ):  
-        
+    ):
+
         if current_step % self.every == 0:
             self.callback_params["time"].append(time)
             self.callback_params["step"].append(current_step)
             self.callback_params["position"].append(system.position_collection.copy())
             self.callback_params["directors"].append(system.director_collection.copy())
-            self.callback_params["vertices"].append(system.position_collection+system.director_collection[..., 0].T @ (system.mesh.points.T-system.center_of_mass))
+            self.callback_params["vertices"].append(
+                system.position_collection
+                + system.director_collection[..., 0].T
+                @ (system.mesh.points.T - system.center_of_mass)
+            )

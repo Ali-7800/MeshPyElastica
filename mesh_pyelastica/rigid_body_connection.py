@@ -1,11 +1,19 @@
 __doc__ = (
     """ Module containing joint classes to connect rods and rigid bodies together. """
 )
-__all__ = ["RodRigidBodyFreeJoint","RodRigidBodyHingeJoint","RodRigidBodyFixedJoint","RigidBodyRigidBodyFreeJoint","RigidBodyRigidBodyHingeJoint","RigidBodyRigidBodyFixedJoint"]
+__all__ = [
+    "RodRigidBodyFreeJoint",
+    "RodRigidBodyHingeJoint",
+    "RodRigidBodyFixedJoint",
+    "RigidBodyRigidBodyFreeJoint",
+    "RigidBodyRigidBodyHingeJoint",
+    "RigidBodyRigidBodyFixedJoint",
+]
 
-from elastica.joint import FreeJoint,HingeJoint,FixedJoint
+from elastica.joint import FreeJoint, HingeJoint, FixedJoint
 import numpy as np
 from numba import njit
+
 
 class RodRigidBodyFreeJoint(FreeJoint):
     """
@@ -49,10 +57,7 @@ class RodRigidBodyFreeJoint(FreeJoint):
         self.nu = nu
         self.vector_to_point_from_CoM = vector_to_point_from_CoM
 
-
-    def apply_forces(
-        self, system_one, index_one, system_two, index_two, time
-    ):
+    def apply_forces(self, system_one, index_one, system_two, index_two, time):
         """
         Apply joint force to the connected rod objects.
 
@@ -70,11 +75,11 @@ class RodRigidBodyFreeJoint(FreeJoint):
 
         """
         self.rod_rigid_body_spring_damper(
-            system_one.position_collection[...,index_one],
-            system_two.position_collection[...,index_two],
-            system_one.velocity_collection[...,index_one],
-            system_two.velocity_collection[...,index_two],
-            system_two.director_collection[...,index_two],
+            system_one.position_collection[..., index_one],
+            system_two.position_collection[..., index_two],
+            system_one.velocity_collection[..., index_one],
+            system_two.velocity_collection[..., index_two],
+            system_two.director_collection[..., index_two],
             system_two.omega_collection[..., index_two],
             system_one.external_forces,
             system_two.external_forces,
@@ -103,21 +108,26 @@ class RodRigidBodyFreeJoint(FreeJoint):
         nu,
         index_one,
         index_two,
-    ):  
-        vector_to_point_world = system_two_director.T@vector_to_point_from_CoM
+    ):
+        vector_to_point_world = system_two_director.T @ vector_to_point_from_CoM
         system_two_point_position_world = system_two_position + vector_to_point_world
-        system_two_point_velocity_world = system_two_velocity +np.cross(system_two_director.T@system_two_omega,vector_to_point_world) #v_point = v_com + omega x r_point
-        end_distance_vector = (system_two_point_position_world-system_one_position)
+        system_two_point_velocity_world = system_two_velocity + np.cross(
+            system_two_director.T @ system_two_omega, vector_to_point_world
+        )  # v_point = v_com + omega x r_point
+        end_distance_vector = system_two_point_position_world - system_one_position
         elastic_force = k * end_distance_vector
-        relative_velocity = (system_two_point_velocity_world- system_one_velocity)
+        relative_velocity = system_two_point_velocity_world - system_one_velocity
         damping_force = nu * relative_velocity
         total_force = elastic_force + damping_force
         system_one_external_forces[..., index_one] += total_force
         system_two_external_forces[..., index_two] -= total_force
-        system_two_external_torques[..., index_two] += system_two_director@np.cross(vector_to_point_world,-total_force)  # rxF
+        system_two_external_torques[..., index_two] += system_two_director @ np.cross(
+            vector_to_point_world, -total_force
+        )  # rxF
 
-class RodRigidBodyHingeJoint(RodRigidBodyFreeJoint,HingeJoint):
-    '''
+
+class RodRigidBodyHingeJoint(RodRigidBodyFreeJoint, HingeJoint):
+    """
     Parameters
         ----------
         k: float
@@ -130,14 +140,17 @@ class RodRigidBodyHingeJoint(RodRigidBodyFreeJoint,HingeJoint):
             Rotational stiffness coefficient of the joint.
         normal_direction: numpy.ndarray
             2D (dim, 1) array containing data with 'float' type. Constraint rotation direction.
-    '''
-    def __init__(self,
-                 k,
-                 nu,
-                 vector_to_point_from_CoM,
-                 kt,
-                 normal_direction,):
-        '''
+    """
+
+    def __init__(
+        self,
+        k,
+        nu,
+        vector_to_point_from_CoM,
+        kt,
+        normal_direction,
+    ):
+        """
         Parameters
             ----------
             k: float
@@ -150,21 +163,26 @@ class RodRigidBodyHingeJoint(RodRigidBodyFreeJoint,HingeJoint):
                 Rotational stiffness coefficient of the joint.
             normal_direction: numpy.ndarray
                 2D (dim, 1) array containing data with 'float' type. Constraint rotation direction.
-        '''
+        """
         super().__init__(k, nu, vector_to_point_from_CoM)
         self.normal_direction = normal_direction / np.linalg.norm(normal_direction)
         # additional in-plane constraint through restoring torque
         # stiffness of the restoring constraint -- tuned empirically
         self.kt = kt
-    
-    def apply_forces(self, system_one, index_one, system_two, index_two, time):
-        return RodRigidBodyFreeJoint.apply_forces(self,system_one, index_one, system_two, index_two, time)
-    
-    def apply_torques(self, system_one, index_one, system_two, index_two, time) -> None:
-        return HingeJoint.apply_torques(self,system_one, index_one, system_two, index_two, time)
 
-class RodRigidBodyFixedJoint(RodRigidBodyFreeJoint,FixedJoint):
-    '''
+    def apply_forces(self, system_one, index_one, system_two, index_two, time):
+        return RodRigidBodyFreeJoint.apply_forces(
+            self, system_one, index_one, system_two, index_two, time
+        )
+
+    def apply_torques(self, system_one, index_one, system_two, index_two, time) -> None:
+        return HingeJoint.apply_torques(
+            self, system_one, index_one, system_two, index_two, time
+        )
+
+
+class RodRigidBodyFixedJoint(RodRigidBodyFreeJoint, FixedJoint):
+    """
     Parameters
         ----------
         k: float
@@ -182,16 +200,18 @@ class RodRigidBodyFixedJoint(RodRigidBodyFreeJoint,FixedJoint):
             Rest 3x3 rotation matrix from system one to system two at the connected elements.
             Instead of aligning the directors of both systems directly, a desired rest rotational matrix labeled C_12*
             is enforced.
-    '''
-    def __init__(self,
-                 k,
-                 nu,
-                 vector_to_point_from_CoM,
-                 kt,
-                 nut=0,
-                 rest_rotation_matrix=np.eye(3),
-                 ):
-        '''
+    """
+
+    def __init__(
+        self,
+        k,
+        nu,
+        vector_to_point_from_CoM,
+        kt,
+        nut=0,
+        rest_rotation_matrix=np.eye(3),
+    ):
+        """
         Parameters
             ----------
             k: float
@@ -209,7 +229,7 @@ class RodRigidBodyFixedJoint(RodRigidBodyFreeJoint,FixedJoint):
                 Rest 3x3 rotation matrix from system one to system two at the connected elements.
                 Instead of aligning the directors of both systems directly, a desired rest rotational matrix labeled C_12*
                 is enforced.
-        '''
+        """
         super().__init__(k, nu, vector_to_point_from_CoM)
         FixedJoint.__init__(
             self,
@@ -219,12 +239,17 @@ class RodRigidBodyFixedJoint(RodRigidBodyFreeJoint,FixedJoint):
             nut,
             rest_rotation_matrix,
         )
-    
+
     def apply_forces(self, system_one, index_one, system_two, index_two, time):
-        return RodRigidBodyFreeJoint.apply_forces(self,system_one, index_one, system_two, index_two, time)
-    
+        return RodRigidBodyFreeJoint.apply_forces(
+            self, system_one, index_one, system_two, index_two, time
+        )
+
     def apply_torques(self, system_one, index_one, system_two, index_two, time) -> None:
-        return FixedJoint.apply_torques(self,system_one, index_one, system_two, index_two, time)
+        return FixedJoint.apply_torques(
+            self, system_one, index_one, system_two, index_two, time
+        )
+
 
 class RigidBodyRigidBodyFreeJoint(FreeJoint):
     """
@@ -255,7 +280,7 @@ class RigidBodyRigidBodyFreeJoint(FreeJoint):
         nu,
         vector_to_point_from_system_one_CoM,
         vector_to_point_from_system_two_CoM,
-        force_limit = np.inf,
+        force_limit=np.inf,
     ):
         """
 
@@ -276,14 +301,12 @@ class RigidBodyRigidBodyFreeJoint(FreeJoint):
         """
         self.k = k
         self.nu = nu
-        self.vector_to_point_from_system_one_CoM  = vector_to_point_from_system_one_CoM 
-        self.vector_to_point_from_system_two_CoM  = vector_to_point_from_system_two_CoM 
+        self.vector_to_point_from_system_one_CoM = vector_to_point_from_system_one_CoM
+        self.vector_to_point_from_system_two_CoM = vector_to_point_from_system_two_CoM
         self.force_limit = force_limit
         self.unbroken = True
 
-    def apply_forces(
-        self, system_one, index_one, system_two, index_two, time
-    ):
+    def apply_forces(self, system_one, index_one, system_two, index_two, time):
         """
         Apply joint force to the connected objects.
 
@@ -300,12 +323,12 @@ class RigidBodyRigidBodyFreeJoint(FreeJoint):
         """
         if self.unbroken:
             force_mag = self.rod_rigid_body_spring_damper(
-                system_one.position_collection[...,index_one],
-                system_two.position_collection[...,index_two],
-                system_one.velocity_collection[...,index_one],
-                system_two.velocity_collection[...,index_two],
-                system_one.director_collection[...,index_one],
-                system_two.director_collection[...,index_two],
+                system_one.position_collection[..., index_one],
+                system_two.position_collection[..., index_two],
+                system_one.velocity_collection[..., index_one],
+                system_two.velocity_collection[..., index_two],
+                system_one.director_collection[..., index_one],
+                system_two.director_collection[..., index_two],
                 system_one.omega_collection[..., index_one],
                 system_two.omega_collection[..., index_two],
                 system_one.external_forces,
@@ -319,7 +342,7 @@ class RigidBodyRigidBodyFreeJoint(FreeJoint):
                 index_one,
                 index_two,
             )
-            if force_mag>self.force_limit:
+            if force_mag > self.force_limit:
                 self.unbroken = False
 
     @staticmethod
@@ -343,26 +366,46 @@ class RigidBodyRigidBodyFreeJoint(FreeJoint):
         nu,
         index_one,
         index_two,
-    ):  
-        vector_to_point_system_one_world = system_one_director.T@vector_to_point_from_system_one_CoM
-        vector_to_point_system_two_world = system_two_director.T@vector_to_point_from_system_two_CoM
-        system_one_point_position_world = system_one_position + vector_to_point_system_one_world
-        system_two_point_position_world = system_two_position + vector_to_point_system_two_world
-        system_one_point_velocity_world = system_one_velocity +np.cross(system_one_director.T@system_one_omega,vector_to_point_system_one_world) #v_point = v_com + omega x r_point
-        system_two_point_velocity_world = system_two_velocity +np.cross(system_two_director.T@system_two_omega,vector_to_point_system_two_world) #v_point = v_com + omega x r_point
-        end_distance_vector = (system_two_point_position_world-system_one_point_position_world)
+    ):
+        vector_to_point_system_one_world = (
+            system_one_director.T @ vector_to_point_from_system_one_CoM
+        )
+        vector_to_point_system_two_world = (
+            system_two_director.T @ vector_to_point_from_system_two_CoM
+        )
+        system_one_point_position_world = (
+            system_one_position + vector_to_point_system_one_world
+        )
+        system_two_point_position_world = (
+            system_two_position + vector_to_point_system_two_world
+        )
+        system_one_point_velocity_world = system_one_velocity + np.cross(
+            system_one_director.T @ system_one_omega, vector_to_point_system_one_world
+        )  # v_point = v_com + omega x r_point
+        system_two_point_velocity_world = system_two_velocity + np.cross(
+            system_two_director.T @ system_two_omega, vector_to_point_system_two_world
+        )  # v_point = v_com + omega x r_point
+        end_distance_vector = (
+            system_two_point_position_world - system_one_point_position_world
+        )
         elastic_force = k * end_distance_vector
-        relative_velocity = (system_two_point_velocity_world- system_one_point_velocity_world)
+        relative_velocity = (
+            system_two_point_velocity_world - system_one_point_velocity_world
+        )
         damping_force = nu * relative_velocity
         total_force = elastic_force + damping_force
         system_one_external_forces[..., index_one] += total_force
         system_two_external_forces[..., index_two] -= total_force
-        system_one_external_torques[..., index_one] += system_one_director@np.cross(vector_to_point_system_one_world,total_force)  # rxF
-        system_two_external_torques[..., index_two] += system_two_director@np.cross(vector_to_point_system_two_world,-total_force)  # rxF
+        system_one_external_torques[..., index_one] += system_one_director @ np.cross(
+            vector_to_point_system_one_world, total_force
+        )  # rxF
+        system_two_external_torques[..., index_two] += system_two_director @ np.cross(
+            vector_to_point_system_two_world, -total_force
+        )  # rxF
         return np.linalg.norm(total_force)
 
 
-class RigidBodyRigidBodyHingeJoint(RigidBodyRigidBodyFreeJoint,HingeJoint):
+class RigidBodyRigidBodyHingeJoint(RigidBodyRigidBodyFreeJoint, HingeJoint):
     """
     This class creates a hinge joint between a two rigid bodies at a point offset from
     the center of mass of each of the rigid bodies. This joints constrains the relative movement between
@@ -396,7 +439,7 @@ class RigidBodyRigidBodyHingeJoint(RigidBodyRigidBodyFreeJoint,HingeJoint):
         normal_direction,
         vector_to_point_from_system_one_CoM,
         vector_to_point_from_system_two_CoM,
-        force_limit = np.inf,
+        force_limit=np.inf,
     ):
         """
 
@@ -432,17 +475,18 @@ class RigidBodyRigidBodyHingeJoint(RigidBodyRigidBodyFreeJoint,HingeJoint):
         self.kt = kt
 
     # Apply force is same as free joint
-    def apply_forces(
-        self, system_one, index_one, system_two, index_two, time
-    ):
-        RigidBodyRigidBodyFreeJoint.apply_forces(self,system_one, index_one, system_two, index_two, time)
+    def apply_forces(self, system_one, index_one, system_two, index_two, time):
+        RigidBodyRigidBodyFreeJoint.apply_forces(
+            self, system_one, index_one, system_two, index_two, time
+        )
 
-    def apply_torques(
-        self, system_one, index_one, system_two, index_two, time
-    ):
-        HingeJoint.apply_forces(self,system_one, index_one, system_two, index_two, time)
+    def apply_torques(self, system_one, index_one, system_two, index_two, time):
+        HingeJoint.apply_forces(
+            self, system_one, index_one, system_two, index_two, time
+        )
 
-class RigidBodyRigidBodyFixedJoint(RigidBodyRigidBodyFreeJoint,FixedJoint):
+
+class RigidBodyRigidBodyFixedJoint(RigidBodyRigidBodyFreeJoint, FixedJoint):
     """
     This class creates a fixed joint between two rigid bodies at a point offset from
     the center of mass of each of the rigid bodies. This joints constrains the relative movement between
@@ -484,7 +528,7 @@ class RigidBodyRigidBodyFixedJoint(RigidBodyRigidBodyFreeJoint,FixedJoint):
         vector_to_point_from_system_two_CoM,
         kt,
         nut=0.0,
-        force_limit = np.inf,
+        force_limit=np.inf,
         rest_rotation_matrix=None,
     ):
         """
@@ -531,12 +575,12 @@ class RigidBodyRigidBodyFixedJoint(RigidBodyRigidBodyFreeJoint,FixedJoint):
         )
 
     # Apply force is same as free joint
-    def apply_forces(
-        self, system_one, index_one, system_two, index_two, time
-    ):  
-        return RigidBodyRigidBodyFreeJoint.apply_forces(self,system_one, index_one, system_two, index_two, time)
+    def apply_forces(self, system_one, index_one, system_two, index_two, time):
+        return RigidBodyRigidBodyFreeJoint.apply_forces(
+            self, system_one, index_one, system_two, index_two, time
+        )
 
-    def apply_torques(
-        self, system_one, index_one, system_two, index_two, time
-    ):
-        return FixedJoint.apply_torques(self,system_one, index_one, system_two, index_two, time)
+    def apply_torques(self, system_one, index_one, system_two, index_two, time):
+        return FixedJoint.apply_torques(
+            self, system_one, index_one, system_two, index_two, time
+        )

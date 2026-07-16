@@ -11,6 +11,7 @@ from numba import njit
 from tqdm import tqdm
 from mesh_pyelastica.SDF import SDF
 
+
 class Geometry:
     """
     This is the base class for initalizing simulation object geometry.
@@ -41,25 +42,34 @@ class Geometry:
 
     """
 
-    def __init__(self, mesh:pv.PolyData=None, SDF:SDF=None,centering=True) -> None:
+    def __init__(
+        self, mesh: pv.PolyData = None, SDF: SDF = None, centering=True
+    ) -> None:
         if mesh is None and SDF is None:
-            raise ValueError("Either a mesh or a signed distance function (SDF) must be provided for initialization.")
+            raise ValueError(
+                "Either a mesh or a signed distance function (SDF) must be provided for initialization."
+            )
         if mesh is not None and SDF is not None:
-            Warning("Both a mesh and a signed distance function (SDF) are provided. For best results ensure that they are consistent with each other using the visualize method and consider providing only one of them for initialization.")
+            Warning(
+                "Both a mesh and a signed distance function (SDF) are provided. For best results ensure that they are consistent with each other using the visualize method and consider providing only one of them for initialization."
+            )
         self.mesh = mesh
         if self.mesh is not None:
             self._mesh_init(centering)
         self.SDF = SDF
-    
-    def _mesh_init(self,centering):
+
+    def _mesh_init(self, centering=True):
         self.mesh = self.mesh.triangulate()
         if centering:
-            self.mesh.translate(-np.array(self.mesh.center),inplace=True) # translate mesh to origin for consistency with SDF
+            self.mesh.translate(
+                -np.array(self.mesh.center), inplace=True
+            )  # translate mesh to origin for consistency with SDF
         self.vertex_area_calculation()
         self.vertices = self.mesh.points.T
         self.face_indices_calculation(
-                self.mesh.faces, self.mesh.n_faces_strict,
-            )
+            self.mesh.faces,
+            self.mesh.n_faces_strict,
+        )
         try:
             self.vertex_normals = self.mesh.active_normals.T
         except AttributeError:
@@ -68,7 +78,6 @@ class Geometry:
             self.texture_vertices = self.mesh.active_texture_coordinates.T
         except AttributeError:
             self.texture_vertices = None
-
 
     def vertex_area_calculation(self):
         points = self.mesh.points
@@ -94,35 +103,38 @@ class Geometry:
             vertex_area[k] += share
 
         self.vertex_area = vertex_area
-    
-    def face_indices_calculation(
-        self, pvfaces: np.ndarray, n_pv_faces: int
-    ):
+
+    def face_indices_calculation(self, pvfaces: np.ndarray, n_pv_faces: int):
         face_indices = []
         vertex_no = 0
         face_count = 0
         for i in range(n_pv_faces):
             if pvfaces[vertex_no] == 3:
                 # face is a triangle
-                face_indices.append(pvfaces[
-                    [vertex_no + 1, vertex_no + 2, vertex_no + 3]
-                ])
+                face_indices.append(
+                    pvfaces[[vertex_no + 1, vertex_no + 2, vertex_no + 3]]
+                )
                 vertex_no += 4
                 face_count += 1
             else:
                 # face has 4 vertices
-                face_indices.append(pvfaces[
-                    [vertex_no + 1, vertex_no + 2, vertex_no + 3]
-                ])
-                face_indices.append(pvfaces[
-                    [vertex_no + 1, vertex_no + 3, vertex_no + 4]
-                ])
+                face_indices.append(
+                    pvfaces[[vertex_no + 1, vertex_no + 2, vertex_no + 3]]
+                )
+                face_indices.append(
+                    pvfaces[[vertex_no + 1, vertex_no + 3, vertex_no + 4]]
+                )
                 vertex_no += 5
                 face_count += 2
         self.n_faces = face_count
         self.face_indices = np.array(face_indices).T
-    
-    def visualize(self, bounds: tuple=None, number_of_points:tuple=None,with_normals:bool=False) -> None:
+
+    def visualize(
+        self,
+        bounds: tuple = None,
+        number_of_points: tuple = None,
+        with_normals: bool = False,
+    ) -> None:
         """
         This function visualizes the SDF and mesh using pyvista.
         """
@@ -130,17 +142,25 @@ class Geometry:
         pyvista_plotter = pv.Plotter()
         if self.SDF is not None:
             if bounds is None or number_of_points is None:
-                raise ValueError("Bounds and number of points must be provided for SDF visualization.")
+                raise ValueError(
+                    "Bounds and number of points must be provided for SDF visualization."
+                )
             polydata = self._generate_mesh_from_SDF(self.SDF, bounds, number_of_points)
-            pyvista_plotter.add_mesh(polydata, color="blue", opacity=0.5,label="SDF")
+            pyvista_plotter.add_mesh(polydata, color="blue", opacity=0.5, label="SDF")
 
         if self.mesh is not None:
-            pyvista_plotter.add_mesh(self.mesh, color="red", opacity=0.5,show_edges=True, label="Mesh",edge_color="black")
+            pyvista_plotter.add_mesh(
+                self.mesh,
+                color="red",
+                opacity=0.5,
+                show_edges=True,
+                label="Mesh",
+                edge_color="black",
+            )
             if with_normals:
                 pyvista_plotter.plot_normals(mag=0.1, show_edges=True)
-        pyvista_plotter.add_legend(bcolor='w', face=None)
+        pyvista_plotter.add_legend(bcolor="w", face=None)
         pyvista_plotter.show()
-
 
     def generate_radially_symmetric_cylindrical_SDF_from_mesh(
         self, z_axis, z_start, z_end, n_z, eps, z_distribution=None
@@ -290,7 +310,7 @@ class Geometry:
             raise ValueError("SDF must be provided to generate mesh from SDF.")
         polydata = self._generate_mesh_from_SDF(self.SDF, bounds, number_of_points)
         self.mesh = polydata
-        self._mesh_init()
+        self._mesh_init(centering=False)
 
     @staticmethod
     def _generate_mesh_from_SDF(SDF, bounds, number_of_points) -> None:
@@ -298,8 +318,8 @@ class Geometry:
         This method generates a mesh from the given signed distance function (SDF).
         The SDF must be a class derived from the SignedDistanceFunction class in SDF.py file.
         """
-    
-        #generate mesh from defining function
+
+        # generate mesh from defining function
         xmin, xmax = bounds[0]
         ymin, ymax = bounds[1]
         zmin, zmax = bounds[2]
@@ -314,13 +334,16 @@ class Geometry:
             F, _ = SDF.defining_function(X.flatten(), Y.flatten(), Z.flatten())
 
         elif SDF.coordinate_system == "cylindrical":
-            R, Theta, Zc = SDF.cartesian_to_cylindrical(X.flatten(), Y.flatten(), Z.flatten())
+            R, Theta, Zc = SDF.cartesian_to_cylindrical(
+                X.flatten(), Y.flatten(), Z.flatten()
+            )
             F, _ = SDF.defining_function(R, Theta, Zc)
 
         elif SDF.coordinate_system == "spherical":
-            R, Theta, Phi = SDF.cartesian_to_spherical(X.flatten(), Y.flatten(), Z.flatten())
+            R, Theta, Phi = SDF.cartesian_to_spherical(
+                X.flatten(), Y.flatten(), Z.flatten()
+            )
             F, _ = SDF.defining_function(R, Theta, Phi)
-
 
         # reshape back to grid
         F = F.reshape((nx, ny, nz))
@@ -344,7 +367,6 @@ class Geometry:
         polydata.compute_normals(inplace=True)
         return polydata
 
-
     @staticmethod
     def cartesian_to_cylindrical(X, Y, Z):
         R = np.sqrt(X**2 + Y**2)
@@ -354,6 +376,6 @@ class Geometry:
     @staticmethod
     def cartesian_to_spherical(X, Y, Z):
         R = np.sqrt(X**2 + Y**2 + Z**2)
-        Theta = np.arctan2(Y, X)        # azimuth
-        Phi = np.arccos(Z / (R + 1e-12)) # polar
+        Theta = np.arctan2(Y, X)  # azimuth
+        Phi = np.arccos(Z / (R + 1e-12))  # polar
         return R, Theta, Phi

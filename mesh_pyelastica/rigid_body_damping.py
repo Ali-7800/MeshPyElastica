@@ -1,6 +1,7 @@
 from elastica.dissipation import DamperBase
 import numpy as np
 
+
 class AnalyticalLinearRigidBodyDamper(DamperBase):
     """
     Analytical linear damper class for rigid bodies. This class corresponds to the analytical version of
@@ -45,7 +46,13 @@ class AnalyticalLinearRigidBodyDamper(DamperBase):
         Damping coefficient acting on rotational velocity.
     """
 
-    def __init__(self,  translational_damping_constant:float,rotational_damping_constant:float, time_step:float, **kwargs):
+    def __init__(
+        self,
+        translational_damping_constant: float,
+        rotational_damping_constant: float,
+        time_step: float,
+        **kwargs,
+    ):
         """
         Analytical linear damper initializer
 
@@ -60,11 +67,17 @@ class AnalyticalLinearRigidBodyDamper(DamperBase):
         """
         super().__init__(**kwargs)
         # Compute the damping coefficient for translational velocity
-        assert translational_damping_constant >= 0, "translational_damping_constant should be non-negative"
-        assert rotational_damping_constant >= 0, "rotational_damping_constant should be non-negative"
+        assert (
+            translational_damping_constant >= 0
+        ), "translational_damping_constant should be non-negative"
+        assert (
+            rotational_damping_constant >= 0
+        ), "rotational_damping_constant should be non-negative"
         assert time_step > 0, "time_step should be positive"
         nodal_mass = self._system.mass
-        self.translational_damping_coefficient = np.exp(- translational_damping_constant * time_step)
+        self.translational_damping_coefficient = np.exp(
+            -translational_damping_constant * time_step
+        )
 
         # Compute the damping coefficient for exponential velocity
         self.rotational_damping_coefficient = np.exp(
@@ -79,5 +92,6 @@ class AnalyticalLinearRigidBodyDamper(DamperBase):
             system.velocity_collection * self.translational_damping_coefficient
         )
 
-        system.omega_collection[:] = system.omega_collection *self.rotational_damping_coefficient
-
+        system.omega_collection[:] = (
+            system.omega_collection * self.rotational_damping_coefficient
+        )

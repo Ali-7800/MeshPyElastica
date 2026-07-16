@@ -1,5 +1,10 @@
-from elastica.contact_forces import S1,S2, NoContact, common_check_systems_identity, common_check_systems_validity
-from elastica.typing import SystemType, SurfaceType
+from elastica.contact_forces import (
+    S1,
+    S2,
+    NoContact,
+    common_check_systems_identity,
+    common_check_systems_validity,
+)
 from typing import Type
 from elastica.surface.plane import Plane
 from numba import njit
@@ -71,7 +76,7 @@ class GeneralRigidBodyPlaneContact(NoContact):
     def _allowed_system_two(self) -> list[Type]:
         # Modify this list to include the allowed system types for contact
         return [Plane]
-    
+
     def _check_systems_validity(
         self,
         system_one: S1,
@@ -93,8 +98,8 @@ class GeneralRigidBodyPlaneContact(NoContact):
 
     def apply_contact(
         self,
-        system_one: SystemType,
-        system_two: SurfaceType,
+        system_one: GeneralRigidBody,
+        system_two: Plane,
         time: np.float64 = np.float64(0.0),
     ) -> None:
         """
@@ -155,7 +160,9 @@ class GeneralRigidBodyPlaneContact(NoContact):
         # ---------------------------------------------------
         # Mesh vertex positions in world frame
         # ---------------------------------------------------
-        vector_to_vertices_relative_to_CoM =  director.T @ (vertices - center_of_mass) # vector from center of mass to mesh vertices in world frame
+        vector_to_vertices_relative_to_CoM = director.T @ (
+            vertices - center_of_mass
+        )  # vector from center of mass to mesh vertices in world frame
         vertex_positions = position + vector_to_vertices_relative_to_CoM
 
         # ---------------------------------------------------
@@ -170,7 +177,9 @@ class GeneralRigidBodyPlaneContact(NoContact):
         # ---------------------------------------------------
         # Velocities
         # ---------------------------------------------------
-        vertex_velocity = velocity - _batch_vec_oneD_vec_cross(vector_to_vertices_relative_to_CoM, director.T @ omega)  # (3,) + (3,) (3,N)
+        vertex_velocity = velocity - _batch_vec_oneD_vec_cross(
+            vector_to_vertices_relative_to_CoM, director.T @ omega
+        )  # (3,) + (3,) (3,N)
         normal_component_of_vertex_velocity = _batch_product_i_ik_to_k(
             plane_normal, vertex_velocity
         )
@@ -180,8 +189,9 @@ class GeneralRigidBodyPlaneContact(NoContact):
         damping_force = -nu * normal_vertex_velocity
 
         # Compute total plane response force
-        plane_response_force_total = (elastic_force + damping_force)*vertex_area #scale by vertex area so force won't depend on mesh resolution
-
+        plane_response_force_total = (
+            elastic_force + damping_force
+        ) * vertex_area  # scale by vertex area so force won't depend on mesh resolution
 
         # ---------------------------------------------------
         # Friction
@@ -189,12 +199,19 @@ class GeneralRigidBodyPlaneContact(NoContact):
         # Compute friction
         slip_interpenetration_velocity = vertex_velocity - normal_vertex_velocity
         slip_interpenetration_velocity_mag = _batch_norm(slip_interpenetration_velocity)
-        non_zero_slip = np.where(slip_interpenetration_velocity_mag>1e-14)[0]
-        slip_interpenetration_velocity_unitized = np.zeros_like(slip_interpenetration_velocity)
-        slip_interpenetration_velocity_unitized[...,non_zero_slip] = slip_interpenetration_velocity[...,non_zero_slip] / slip_interpenetration_velocity_mag[non_zero_slip] 
+        non_zero_slip = np.where(slip_interpenetration_velocity_mag > 1e-14)[0]
+        slip_interpenetration_velocity_unitized = np.zeros_like(
+            slip_interpenetration_velocity
+        )
+        slip_interpenetration_velocity_unitized[..., non_zero_slip] = (
+            slip_interpenetration_velocity[..., non_zero_slip]
+            / slip_interpenetration_velocity_mag[non_zero_slip]
+        )
         # Compute friction force in the slip direction.
         damping_force_in_slip_direction = (
-            velocity_damping_coefficient * slip_interpenetration_velocity_mag *vertex_area #scale by vertex area so force won't depend on mesh resolution
+            velocity_damping_coefficient
+            * slip_interpenetration_velocity_mag
+            * vertex_area  # scale by vertex area so force won't depend on mesh resolution
         )
         # Compute Coulombic friction
         coulombic_friction_force = friction_coefficient * _batch_norm(
@@ -221,7 +238,12 @@ class GeneralRigidBodyPlaneContact(NoContact):
         # Apply forces and torques
         # ---------------------------------------------------
         external_forces[..., 0] += np.sum(plane_response_force_total, axis=1)
-        external_torques[..., 0] += director@np.sum(_batch_cross(vector_to_vertices_relative_to_CoM, plane_response_force_total), axis=1)
+        external_torques[..., 0] += director @ np.sum(
+            _batch_cross(
+                vector_to_vertices_relative_to_CoM, plane_response_force_total
+            ),
+            axis=1,
+        )
 
 
 # class MeshRigidBodyFunctionBasedSurfaceContact(NoContact):
@@ -425,5 +447,3 @@ class GeneralRigidBodyPlaneContact(NoContact):
 #         response_torques = _batch_cross(vector_to_vertices, plane_response_force_total)
 #         response_torques_sum = np.sum(response_torques, axis=1)
 #         external_torques[..., 0] -= director @ response_torques_sum
-
-

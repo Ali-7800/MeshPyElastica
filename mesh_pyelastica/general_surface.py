@@ -1,8 +1,8 @@
 __doc__ = """ surface classes and implementation details """
 
 import numpy as np
-from elastica.typing import RodType, SurfaceType
-from elastica.surface.surface_base import SurfaceBase
+from elastica.typing import RodType
+from elastica.systems.protocol import StaticSystemProtocol
 from mesh_pyelastica.geometry import Geometry
 from numpy.testing import assert_allclose
 from elastica.utils import Tolerance
@@ -13,10 +13,9 @@ from elastica.contact_utils import (
     _node_to_element_position,
 )
 from mesh_pyelastica.grid_integrator import BoundaryError
-from functools import partial
 
 
-class GeneralSurface(SurfaceBase,Geometry):
+class GeneralSurface(StaticSystemProtocol, Geometry):
     """
     General surface object. Can be initalized using PyVista mesh or SDF
     Attributes
@@ -29,15 +28,14 @@ class GeneralSurface(SurfaceBase,Geometry):
 
     def __init__(
         self,
-        mesh:pv.PolyData=None,
-        SDF:SDF=None,
+        mesh: pv.PolyData = None,
+        SDF: SDF = None,
     ):
-        
-        Geometry.__init__(self, mesh=mesh, SDF=SDF)
+
+        Geometry.__init__(self, mesh=mesh, SDF=SDF, centering=False)
         if self.mesh is not None:
             self._mesh_surface_init()
-        SurfaceBase.__init__(self,)
-    
+
     def _mesh_surface_init(self):
         self.scale = self.scale_calculation(self.mesh.bounds)
         self.faces, self.n_faces = self.face_calculation(
@@ -58,12 +56,18 @@ class GeneralSurface(SurfaceBase,Geometry):
                 err_msg="face {0}'s normal is not a unit vector".format(face),
             )
 
-        self.min_point = np.array([np.min(self.faces[0, :, :]),np.min(self.faces[1, :, :]),np.min(self.faces[2, :, :])]) # grid x zero position
+        self.min_point = np.array(
+            [
+                np.min(self.faces[0, :, :]),
+                np.min(self.faces[1, :, :]),
+                np.min(self.faces[2, :, :]),
+            ]
+        )  # grid x zero position
         self.side_vectors = np.zeros((3, 3, self.n_faces))  # coords,sides,faces
         self.side_vectors[:, 0, :] = self.faces[:, 1, :] - self.faces[:, 0, :]  # AB
         self.side_vectors[:, 1, :] = self.faces[:, 2, :] - self.faces[:, 0, :]  # AC
         self.side_vectors[:, 2, :] = self.faces[:, 2, :] - self.faces[:, 1, :]  # BC
-    
+
     @staticmethod
     def scale_calculation(bounds: np.ndarray) -> np.ndarray:
         """
@@ -150,7 +154,6 @@ class GeneralSurface(SurfaceBase,Geometry):
 
         return faces, n_faces
 
-    
     @staticmethod
     def face_normal_calculation(
         pvfaces: np.ndarray,
@@ -195,4 +198,3 @@ class GeneralSurface(SurfaceBase,Geometry):
                 face_centers[j][i] = temp_sum / 3
 
         return face_centers
-

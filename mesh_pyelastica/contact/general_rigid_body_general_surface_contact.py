@@ -1,4 +1,10 @@
-from elastica.contact_forces import S1,S2, NoContact, common_check_systems_identity, common_check_systems_validity
+from elastica.contact_forces import (
+    S1,
+    S2,
+    NoContact,
+    common_check_systems_identity,
+    common_check_systems_validity,
+)
 from elastica.typing import SystemType
 from typing import Type
 from numba import njit
@@ -13,7 +19,8 @@ from elastica._linalg import (
     _batch_vec_oneD_vec_cross,
 )
 
-class GeneralRigidBodyGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
+
+class GeneralRigidBodyGeneralSurfaceContact(NoContact, SDFCoordinateTransform):
     """
     Contact between a GeneralRigidBody and GeneralSurface, GeneralRigidBody must have a mesh and the GeneralSurface must have a signed distance function.
 
@@ -63,7 +70,7 @@ class GeneralRigidBodyGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
     @property
     def _allowed_system_two(self) -> list[Type]:
         return [GeneralSurface]
-    
+
     def _check_systems_validity(
         self,
         system_one: S1,
@@ -83,16 +90,13 @@ class GeneralRigidBodyGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
                 "System one must have a mesh attribute and system two must have a signed distance function (SDF) attribute for GeneralRigidBodyGeneralSurfaceContact."
             )
         self._set_SDF_coordinate_transform(system_two)
-            
-        
 
     def apply_contact(
         self,
-        system_one: SystemType,   # MeshRigidBody
-        system_two: SystemType,   # CartesianImplicitFunctionRigidBody
+        system_one: SystemType,  # MeshRigidBody
+        system_two: SystemType,  # CartesianImplicitFunctionRigidBody
         time: np.float64 = np.float64(0.0),
     ) -> None:
-
 
         self.mesh_SDF_contact(
             system_one.position_collection[..., 0].reshape((3, 1)),
@@ -125,7 +129,7 @@ class GeneralRigidBodyGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
         system_one_external_torques,
         system_one_vertices,
         system_one_vertex_area,
-        system_two_SDF, 
+        system_two_SDF,
         SDF_coordinate_transform,
         surface_tol,
         k,
@@ -140,54 +144,68 @@ class GeneralRigidBodyGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
         # ---------------------------------------------------
         # Mesh vertex positions in world frame
         # ---------------------------------------------------
-        vector_to_vertices_relative_to_CoM = system_one_director.T @ (system_one_vertices- system_one_center_of_mass)
+        vector_to_vertices_relative_to_CoM = system_one_director.T @ (
+            system_one_vertices - system_one_center_of_mass
+        )
         vertex_positions = system_one_position + vector_to_vertices_relative_to_CoM
 
         # ---------------------------------------------------
-        # Signed distance + normals 
+        # Signed distance + normals
         # ---------------------------------------------------
-        q = SDF_coordinate_transform(vertex_positions) #transfrom to SDF coordinate system (e.g. cylindrical or spherical coordinates if needed)
+        q = SDF_coordinate_transform(
+            vertex_positions
+        )  # transfrom to SDF coordinate system (e.g. cylindrical or spherical coordinates if needed)
 
         # Signed distance and normals
-        phi,grad_phi = system_two_SDF(q[0,:],q[1,:],q[2,:])
+        phi, grad_phi = system_two_SDF(q[0, :], q[1, :], q[2, :])
 
         grad_phi_norm = _batch_norm(grad_phi)
-        non_zero_phi = np.where(grad_phi_norm>1e-14)[0]
+        non_zero_phi = np.where(grad_phi_norm > 1e-14)[0]
         normal_world = np.zeros_like(grad_phi)
-        normal_world[...,non_zero_phi] = grad_phi[...,non_zero_phi] / (grad_phi_norm[non_zero_phi])
+        normal_world[..., non_zero_phi] = grad_phi[..., non_zero_phi] / (
+            grad_phi_norm[non_zero_phi]
+        )
 
         # ---------------------------------------------------
         # Penetration
         # ---------------------------------------------------
         signed_distance_to_surface = phi
         surface_penetration = np.minimum(0.0, signed_distance_to_surface)
-        elastic_force = -k * surface_penetration* normal_world 
+        elastic_force = -k * surface_penetration * normal_world
 
         # ---------------------------------------------------
         # Velocities
         # ---------------------------------------------------
-        vertex_velocity = system_one_velocity - _batch_vec_oneD_vec_cross(vector_to_vertices_relative_to_CoM, system_one_director.T @ system_one_omega)
-
-        normal_velocity = (
-            _batch_dot(normal_world, vertex_velocity) * normal_world
+        vertex_velocity = system_one_velocity - _batch_vec_oneD_vec_cross(
+            vector_to_vertices_relative_to_CoM, system_one_director.T @ system_one_omega
         )
+
+        normal_velocity = _batch_dot(normal_world, vertex_velocity) * normal_world
 
         damping_force = -nu * normal_velocity
 
-        surface_response_force_total =(elastic_force + damping_force)*system_one_vertex_area#scale by vertex area so force won't depend on mesh resolution)
+        surface_response_force_total = (
+            elastic_force + damping_force
+        ) * system_one_vertex_area  # scale by vertex area so force won't depend on mesh resolution)
 
         # ---------------------------------------------------
         # Friction
         # ---------------------------------------------------
         slip_velocity = vertex_velocity - normal_velocity
         slip_mag = _batch_norm(slip_velocity)
-        non_zero_slip = np.where(slip_mag>1e-14)[0]
+        non_zero_slip = np.where(slip_mag > 1e-14)[0]
         slip_unit = np.zeros_like(slip_velocity)
-        slip_unit[...,non_zero_slip] = slip_velocity[...,non_zero_slip] / slip_mag[non_zero_slip] 
+        slip_unit[..., non_zero_slip] = (
+            slip_velocity[..., non_zero_slip] / slip_mag[non_zero_slip]
+        )
 
-        damping_friction = velocity_damping_coefficient*slip_mag*system_one_vertex_area#scale by vertex area so force won't depend on mesh resolution
-        coulomb_friction = friction_coefficient * _batch_norm(surface_response_force_total)
-        friction_force = -np.minimum(damping_friction,coulomb_friction) * slip_unit 
+        damping_friction = (
+            velocity_damping_coefficient * slip_mag * system_one_vertex_area
+        )  # scale by vertex area so force won't depend on mesh resolution
+        coulomb_friction = friction_coefficient * _batch_norm(
+            surface_response_force_total
+        )
+        friction_force = -np.minimum(damping_friction, coulomb_friction) * slip_unit
         surface_response_force_total += friction_force
 
         # ---------------------------------------------------
@@ -206,6 +224,8 @@ class GeneralRigidBodyGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
         # Torques
         # ---------------------------------------------------
         system_one_external_torques[..., 0] += system_one_director @ np.sum(
-            _batch_cross(vector_to_vertices_relative_to_CoM, surface_response_force_total), axis=1
+            _batch_cross(
+                vector_to_vertices_relative_to_CoM, surface_response_force_total
+            ),
+            axis=1,
         )
-

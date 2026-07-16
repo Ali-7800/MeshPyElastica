@@ -5,6 +5,7 @@ import pyvista as pv
 from numpy.typing import NDArray
 from mesh_pyelastica.general_surface import GeneralSurface
 
+
 class TubeSystem(GeneralSurface):
     def __init__(
         self,
@@ -64,8 +65,7 @@ class TubeSystem(GeneralSurface):
                     connectivity_list.append([i, j])
         connectivity = np.array(connectivity_list, dtype=np.int_).reshape(-1, 2)
         pv_mesh = self.generate_mesh(self.vertices, self.radii, connectivity)
-        super(TubeSystem).__init__(mesh = pv_mesh)
-
+        super(TubeSystem).__init__(mesh=pv_mesh)
 
     @staticmethod
     def generate_mesh(

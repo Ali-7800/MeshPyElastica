@@ -5,20 +5,20 @@ Interaction
 Provides the Interactions interface to connect entities (rods,
 rigid bodies) using interactions (see `interaction.py`).
 """
-from typing import Type, cast, Any
+from typing import Any, Type
 from typing_extensions import Self
 from elastica.typing import (
     SystemIdxType,
-    OperatorFinalizeType,
     ConnectionIndex,
     RodType,
     RigidBodyType,
 )
-import numpy as np
 import functools
 from mesh_pyelastica.interaction import NoInteraction
+from elastica.modules.protocol import SystemCollectionProtocol
 
-class Interactions:
+
+class Interactions(SystemCollectionProtocol):
     """
     The interactions class is a module for defining interactions between multiple rod-like objects using interactions selected
     by the user. To connect two rod-like objects, the simulator class must be derived from
@@ -37,7 +37,7 @@ class Interactions:
 
     def define_interaction_between(
         self,
-        **kwargs:"RodType | RigidBodyType",
+        **kwargs: "RodType | RigidBodyType",
     ):
         """
         This method defines interactions between multiple rod-like objects using the selected interaction class.
@@ -55,13 +55,11 @@ class Interactions:
         """
         # For each system identified find idx
         kwarg_sys_idx = {}
-        for key,kwarg in zip(kwargs.keys(),kwargs.values()):
+        for key, kwarg in zip(kwargs.keys(), kwargs.values()):
             kwarg_sys_idx[key] = self.get_system_index(kwarg)
 
         # Create _Interact object, cache it and return to user
-        _interact = _Interact(
-            **kwarg_sys_idx
-        )
+        _interact = _Interact(**kwarg_sys_idx)
         self._interactions.append(_interact)
         self._feature_group_synchronize.append_id(_interact)
 
@@ -73,11 +71,9 @@ class Interactions:
         # to apply the interactions to.
 
         for interaction in self._interactions:
-            kwargs_sys_idx = (
-                interaction.id()
-            )
+            kwargs_sys_idx = interaction.id()
             system_dict = {}
-            for key,value in kwargs_sys_idx.items():
+            for key, value in kwargs_sys_idx.items():
                 system_dict[key] = self[value]
             interaction_instance: NoInteraction = interaction.instantiate()
 
@@ -107,7 +103,7 @@ class _Interact:
 
     def __init__(
         self,
-        **kwargs:SystemIdxType,
+        **kwargs: SystemIdxType,
     ):
         """
 
@@ -117,7 +113,6 @@ class _Interact:
         self.kwarg_sys_idx = kwargs
         self._interaction_cls: Type[NoInteraction]
 
-
     def using(
         self,
         cls: Type[NoInteraction],
@@ -125,7 +120,7 @@ class _Interact:
         **kwargs: Any,
     ) -> Self:
         """
-        This method is a module to set which interaction class is used to define the interactions 
+        This method is a module to set which interaction class is used to define the interactions
         between user defined rod-like objects.
 
         Parameters
@@ -159,8 +154,8 @@ class _Interact:
     def instantiate(self) -> NoInteraction:
         if not hasattr(self, "_interaction_cls"):
             raise RuntimeError(
-                "No interactions provided to link the foloowing systems: {0}," \
-                " but an Interaction was intended as per code."\
+                "No interactions provided to link the foloowing systems: {0},"
+                " but an Interaction was intended as per code."
                 "Did you forget to call the `using` method?".format(self.id())
             )
 

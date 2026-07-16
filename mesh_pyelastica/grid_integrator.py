@@ -14,7 +14,7 @@ class BoundaryError(Exception):
 
 # TODO Improve interface of this function to take args and kwargs for ease of use
 def grid_integrate(
-    StatefulStepper,
+    stepper,
     System,
     final_time: float,
     n_steps: int = 1000,
@@ -26,7 +26,7 @@ def grid_integrate(
 
     Parameters
     ----------
-    StatefulStepper :
+    stepper :
         Stepper algorithm to use.
     System :
         The elastica-system to simulate.
@@ -46,14 +46,13 @@ def grid_integrate(
     # of the system. If system is a collection of small systems (whose
     # states cannot be aggregated), then stepper now loops over the system
     # state
-    do_step, stages_and_updates = extend_stepper_interface(StatefulStepper, System)
 
     dt = np.float64(float(final_time) / n_steps)
     time = restart_time
 
     for i in tqdm(range(n_steps), disable=(not progress_bar)):
         try:
-            time = do_step(StatefulStepper, stages_and_updates, System, time, dt)
+            time = stepper.step(System, time, dt)
         except BoundaryError:
             print("Rod left surface grid boundary, ending simulation")
             break

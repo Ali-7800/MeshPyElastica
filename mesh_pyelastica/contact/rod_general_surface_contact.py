@@ -1,8 +1,8 @@
 from elastica.contact_forces import NoContact, common_check_systems_validity
-from elastica.typing import RodType, SurfaceType
+from elastica.typing import RodType
 from elastica.utils import Tolerance
 from mesh_pyelastica.general_surface import GeneralSurface
-from mesh_pyelastica.SDF import SDF,SDFCoordinateTransform
+from mesh_pyelastica.SDF import SDF, SDFCoordinateTransform
 from numba import njit
 from elastica.contact_utils import (
     _node_to_element_velocity,
@@ -11,10 +11,10 @@ from elastica.contact_utils import (
     _node_to_element_position,
 )
 import numpy as np
-from mesh_pyelastica.mesh_contact_utils import (
+from mesh_pyelastica.contact.mesh_contact_utils import (
     _batch_sphere_triangle_intersection_check,
     Grid,
-    Searcher
+    Searcher,
 )
 from elastica._linalg import (
     _batch_dot,
@@ -26,7 +26,8 @@ from elastica._linalg import (
 )
 from typing import Type
 
-class RodGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
+
+class RodGeneralSurfaceContact(NoContact, SDFCoordinateTransform):
     """
     Apply contact forces between a rod and a general surface.
 
@@ -115,15 +116,22 @@ class RodGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
         self,
         k: float,
         nu: float,
-        surface_tol:float=1e-4,
-        method:str="SDF",
+        surface_tol: float = 1e-4,
+        method: str = "SDF",
         **kwargs,
     ):
         super(RodGeneralSurfaceContact, self).__init__()
         self.k = k
         self.nu = nu
         self.surface_tol = surface_tol
-        assert (method == "SDF" or method == "grid" or method == "element-wise-search" or method == "center-radius-search"),'method must be one of ["SDF,"grid","element-wise-search","center-radius-search"] instead {0} was given'.format(method)
+        assert (
+            method == "SDF"
+            or method == "grid"
+            or method == "element-wise-search"
+            or method == "center-radius-search"
+        ), 'method must be one of ["SDF,"grid","element-wise-search","center-radius-search"] instead {0} was given'.format(
+            method
+        )
         self.method = method
         self.kwargs = kwargs
 
@@ -152,37 +160,55 @@ class RodGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
         common_check_systems_validity(system_one, self._allowed_system_one)
         common_check_systems_validity(system_two, self._allowed_system_two)
 
-
         if self.method == "grid":
-            assert (system_two.mesh is not None),"GeneralSurface must have a mesh for grid method"
+            assert (
+                system_two.mesh is not None
+            ), "GeneralSurface must have a mesh for grid method"
             if "grid" in self.kwargs:
                 self.grid = self.kwargs["grid"]
-                #check if provided grid is valid
-                assert self.grid.size >= Grid.compute_grid_size(system_one,system_two),"Provided grid must have a grid size greater than or equal to rod element size"
-                assert self.grid.n_faces == system_two.n_faces, "Provdied grid must have the same number of faces as the provided surface's mesh"
-                assert (np.linalg.norm(self.grid.min_point - system_two.min_point)<Tolerance.atol()),"Grid min points must be the same as the mesh surface"
-                assert (np.linalg.norm(self.grid.surface_scale - system_two.scale)<Tolerance.atol()), "Provided grid scale must match surface scale, check mesh oreintation/scale"
+                # check if provided grid is valid
+                assert self.grid.size >= Grid.compute_grid_size(
+                    system_one, system_two
+                ), "Provided grid must have a grid size greater than or equal to rod element size"
+                assert (
+                    self.grid.n_faces == system_two.n_faces
+                ), "Provdied grid must have the same number of faces as the provided surface's mesh"
+                assert (
+                    np.linalg.norm(self.grid.min_point - system_two.min_point)
+                    < Tolerance.atol()
+                ), "Grid min points must be the same as the mesh surface"
+                assert (
+                    np.linalg.norm(self.grid.surface_scale - system_two.scale)
+                    < Tolerance.atol()
+                ), "Provided grid scale must match surface scale, check mesh oreintation/scale"
             else:
-                print("Grid method chosen but no grid provided, Generating grid based on given keyword arguments")
-                self.grid = Grid(system_one,system_two,**self.kwargs)
+                print(
+                    "Grid method chosen but no grid provided, Generating grid based on given keyword arguments"
+                )
+                self.grid = Grid(system_one, system_two, **self.kwargs)
             self._apply_contact = self._apply_contact_grid
         elif "search" in self.method:
-            assert (system_two.mesh is not None),"GeneralSurface must have a mesh for search method"
+            assert (
+                system_two.mesh is not None
+            ), "GeneralSurface must have a mesh for search method"
             try:
-                self.searcher = Searcher(search_method = self.method.replace("-search", ""),**self.kwargs)
+                self.searcher = Searcher(
+                    search_method=self.method.replace("-search", ""), **self.kwargs
+                )
             except TypeError:
                 raise NameError("search_radius was not provided")
             self._apply_contact = self._apply_contact_search
         else:
-            assert (system_two.SDF is not None),"GeneralSurface must have an SDF for SDF method"
+            assert (
+                system_two.SDF is not None
+            ), "GeneralSurface must have an SDF for SDF method"
             self._set_SDF_coordinate_transform(system_two)
             self._apply_contact = self._apply_contact_SDF
-    
 
     def apply_contact(
         self,
         system_one: RodType,
-        system_two: SurfaceType,
+        system_two: GeneralSurface,
         time: np.float64 = np.float64(0.0),
     ) -> None:
         """
@@ -196,11 +222,10 @@ class RodGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
             mesh surface object.
 
         """
-        
-        self._apply_contact(system_one,system_two,time)
-    
 
-    def _apply_contact_grid(self,system_one,system_two,time):
+        self._apply_contact(system_one, system_two, time)
+
+    def _apply_contact_grid(self, system_one, system_two, time):
         (
             self.position_idx_array,
             self.face_idx_array,
@@ -225,13 +250,16 @@ class RodGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
             system_one.external_forces,
         )
 
-    def _apply_contact_search(self,system_one,system_two,time):
-        self.element_position = _node_to_element_position(system_one.position_collection)
-        if self.searcher.count%self.searcher.n_iterations_per_search==0:
-            (self.position_idx_array,
-            self.face_idx_array,
-            ) = self.searcher.search(face_centers=system_two.face_centers,element_position=self.element_position)
-        self.searcher.count+=1
+    def _apply_contact_search(self, system_one, system_two, time):
+        self.element_position = _node_to_element_position(
+            system_one.position_collection
+        )
+        if self.searcher.count % self.searcher.n_iterations_per_search == 0:
+            (self.position_idx_array, self.face_idx_array,) = self.searcher.search(
+                face_centers=system_two.face_centers,
+                element_position=self.element_position,
+            )
+        self.searcher.count += 1
         return self.rod_mesh_contact(
             system_two.faces,
             system_two.face_normals,
@@ -250,17 +278,17 @@ class RodGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
             system_one.external_forces,
         )
 
-    def _apply_contact_SDF(self,system_one,system_two,time):
+    def _apply_contact_SDF(self, system_one, system_two, time):
         return self.rod_surface_SDF_contact(
-        system_one.position_collection,
-        system_one.external_forces,
-        system_one.velocity_collection,
-        system_one.radius,
-        system_two.SDF.defining_function,
-        self.SDF_coordinate_transform,     
-        self.surface_tol,
-        self.k,
-        self.nu,
+            system_one.position_collection,
+            system_one.external_forces,
+            system_one.velocity_collection,
+            system_one.radius,
+            system_two.SDF.defining_function,
+            self.SDF_coordinate_transform,
+            self.surface_tol,
+            self.k,
+            self.nu,
         )
 
     @staticmethod
@@ -404,7 +432,7 @@ class RodGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
         system_one_velocity,
         system_one_radius,
         system_two_SDF,
-        SDF_coordinate_transform,     
+        SDF_coordinate_transform,
         surface_tol,
         k,
         nu,
@@ -412,13 +440,14 @@ class RodGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
         element_position = _node_to_element_position(system_one_position_collection)
         element_velocity = _node_to_element_position(system_one_velocity)
 
-        q = SDF_coordinate_transform(element_position) #transfrom to SDF coordinate system (e.g. cylindrical or spherical coordinates if needed)
+        q = SDF_coordinate_transform(
+            element_position
+        )  # transfrom to SDF coordinate system (e.g. cylindrical or spherical coordinates if needed)
 
         # Signed distance and normals
-        phi,grad_phi = system_two_SDF(q[0,:],q[1,:],q[2,:])
+        phi, grad_phi = system_two_SDF(q[0, :], q[1, :], q[2, :])
         grad_phi_norm = _batch_norm(grad_phi)
         normal_world = grad_phi / (grad_phi_norm + 1e-14)
-
 
         # Distance from rod surface to rigid body surface
         signed_distance_to_surface = phi - system_one_radius
@@ -429,19 +458,19 @@ class RodGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
         elastic_force = -k * surface_penetration * normal_world
 
         # Rigid body surface velocity at contact points
-        normal_velocity = (
-            _batch_dot(normal_world, element_velocity) * normal_world
-        )
+        normal_velocity = _batch_dot(normal_world, element_velocity) * normal_world
         damping_force = -nu * normal_velocity
 
         surface_response_force_total = elastic_force + damping_force
 
-        #Contact mask
+        # Contact mask
         no_contact_idx = np.where(signed_distance_to_surface > surface_tol)[0]
         surface_response_force_total[..., no_contact_idx] = 0.0
 
         # Apply forces
-        _elements_to_nodes_inplace(surface_response_force_total, system_one_external_forces)
+        _elements_to_nodes_inplace(
+            surface_response_force_total, system_one_external_forces
+        )
 
         return (
             _batch_norm(surface_response_force_total),
@@ -452,11 +481,7 @@ class RodGeneralSurfaceContact(NoContact,SDFCoordinateTransform):
         )
 
 
-
-
-class RodGeneralSurfaceContactWithAnisotropicFriction(
-    RodGeneralSurfaceContact
-):
+class RodGeneralSurfaceContactWithAnisotropicFriction(RodGeneralSurfaceContact):
     """
     This class is for applying contact forces between a rod and a general surface
     with anisotropic friction.
@@ -510,9 +535,7 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
             1D (3,) array containing data with 'float' type.
             [forward, backward, sideways] kinetic friction coefficients.
         """
-        RodGeneralSurfaceContact.__init__(
-            self, k, nu,**kwargs
-        )
+        RodGeneralSurfaceContact.__init__(self, k, nu, **kwargs)
         self.slip_velocity_tol = slip_velocity_tol
         self.gamma = gamma
         (
@@ -525,37 +548,37 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
             self.kinetic_mu_backward,
             self.kinetic_mu_sideways,
         ) = kinetic_mu_array
-    
-    def _check_systems_validity(self, system_one: RodType, system_two: GeneralSurface) -> None:
+
+    def _check_systems_validity(
+        self, system_one: RodType, system_two: GeneralSurface
+    ) -> None:
         super()._check_systems_validity(system_one, system_two)
         if self.method == "grid" or "search" in self.method:
             self._apply_contact_with_friction = self._apply_contact_with_friction_mesh
         else:
             self._apply_contact_with_friction = self._apply_contact_with_friction_SDF
-    
 
     def apply_contact(
         self,
         system_one: RodType,
-        system_two: SurfaceType,
+        system_two: GeneralSurface,
         time: np.float64 = np.float64(0.0),
     ) -> None:
         """
-        Apply contact forces and torques between rod object and mesh surface object.
+        Apply contact forces and torques between rod object and general surface object.
 
         Parameters
         ----------
         system_one: RodType
             Rod object.
-        system_two: SurfaceType
-            mesh surface object.
+        system_two: General Surface
+            General surface object.
 
         """
-        #compute contact force with friction
-        self._apply_contact_with_friction(system_one,system_two,time)
+        # compute contact force with friction
+        self._apply_contact_with_friction(system_one, system_two, time)
 
-    
-    def _apply_contact_with_friction_mesh(self,system_one,system_two,time):
+    def _apply_contact_with_friction_mesh(self, system_one, system_two, time):
         (
             self.plane_response_force_mag,
             self.no_penetration_idx,
@@ -563,20 +586,20 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
             self.normals_on_elements,
             self.element_position_contacts,
             self.element_velocity_contacts,
-        ) = self._apply_contact(system_one,system_two,time)
-        self._mesh_anisotropic_friction(system_one,system_two,time)
-    
-    def _apply_contact_with_friction_SDF(self,system_one,system_two,time):
+        ) = self._apply_contact(system_one, system_two, time)
+        self._mesh_anisotropic_friction(system_one, system_two, time)
+
+    def _apply_contact_with_friction_SDF(self, system_one, system_two, time):
         (
             self.surface_response_force_mag,
             self.no_contact_idx,
             self.normals_on_elements,
             self.element_position,
             self.element_velocity,
-        ) = self._apply_contact(system_one,system_two,time)
-        self._SDF_anisotropic_friction(system_one,system_two,time)
-    
-    def _mesh_anisotropic_friction(self,system_one,system_two,time):
+        ) = self._apply_contact(system_one, system_two, time)
+        self._SDF_anisotropic_friction(system_one, system_two, time)
+
+    def _mesh_anisotropic_friction(self, system_one, system_two, time):
         self.mesh_anisotropic_friction(
             self.plane_response_force_mag,
             self.no_penetration_idx,
@@ -599,8 +622,8 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
             system_one.external_forces,
             system_one.external_torques,
         )
-    
-    def _SDF_anisotropic_friction(self,system_one,system_two,time):
+
+    def _SDF_anisotropic_friction(self, system_one, system_two, time):
         self.SDF_anisotropic_friction(
             self.plane_response_force_mag,
             self.no_contact_idx,
@@ -622,7 +645,6 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
             system_one.external_torques,
         )
 
-    
     @staticmethod
     @njit(cache=True)
     def mesh_anisotropic_friction(
@@ -646,8 +668,7 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
         omega_collection,
         external_forces,
         external_torques,
-        ):
-
+    ):
 
         # First compute component of rod tangent in plane. Because friction forces acts in plane not out of plane. Thus
         # axial direction has to be in plane, it cannot be out of plane. We are projecting rod element tangent vector in
@@ -668,10 +689,14 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
             director_collection_contacts = director_collection
             kinetic_mu_sideways_array = kinetic_mu_sideways * np.ones_like(radius)
 
-        tangent_along_normal_direction = _batch_dot(normals_on_elements, tangents_contacts)
+        tangent_along_normal_direction = _batch_dot(
+            normals_on_elements, tangents_contacts
+        )
         tangent_perpendicular_to_normal_direction = (
             tangents_contacts
-            - _batch_product_k_ik_to_ik(tangent_along_normal_direction, normals_on_elements)
+            - _batch_product_k_ik_to_ik(
+                tangent_along_normal_direction, normals_on_elements
+            )
         )
 
         tangent_perpendicular_to_normal_direction_mag = _batch_norm(
@@ -695,7 +720,9 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
 
         # Friction forces depends on the direction of velocity, in other words sign
         # of the velocity vector.
-        velocity_sign_along_axial_direction = np.sign(velocity_mag_along_axial_direction)
+        velocity_sign_along_axial_direction = np.sign(
+            velocity_mag_along_axial_direction
+        )
         # Check top for sign convention
         kinetic_mu = 0.5 * (
             kinetic_mu_forward * (1 + velocity_sign_along_axial_direction)
@@ -712,9 +739,13 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
         velocity_along_rolling_direction = _batch_dot(
             element_velocity_contacts, rolling_direction
         )
-        velocity_sign_along_rolling_direction = np.sign(velocity_along_rolling_direction)
+        velocity_sign_along_rolling_direction = np.sign(
+            velocity_along_rolling_direction
+        )
 
-        directors_transpose_contacts = _batch_matrix_transpose(director_collection_contacts)
+        directors_transpose_contacts = _batch_matrix_transpose(
+            director_collection_contacts
+        )
         # directors_transpose = _batch_matrix_transpose(director_collection)
 
         # w_rot = Q.T @ omega @ Q @ r
@@ -753,7 +784,9 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
         )
         # If rod element does not have any contact with plane, plane cannot apply friction
         # force on the element. Thus lets set kinetic friction force to 0.0 for the no contact points.
-        kinetic_friction_force_along_axial_direction_contacts[..., no_penetration_idx] = 0.0
+        kinetic_friction_force_along_axial_direction_contacts[
+            ..., no_penetration_idx
+        ] = 0.0
         kinetic_friction_force_along_axial_direction_contacts[
             ..., no_intersection_idx
         ] = 0.0
@@ -795,13 +828,17 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
         )
         # friction = min(mu N, gamma v)
         static_friction_force_along_axial_direction_contacts = -(
-            np.minimum(np.fabs(gamma * velocity_along_axial_direction), max_friction_force)
+            np.minimum(
+                np.fabs(gamma * velocity_along_axial_direction), max_friction_force
+            )
             * velocity_sign_along_axial_direction
             * axial_direction
         )
         # If rod element does not have any contact with plane, plane cannot apply friction
         # force on the element. Thus lets set static friction force to 0.0 for the no contact points.
-        static_friction_force_along_axial_direction_contacts[..., no_penetration_idx] = 0.0
+        static_friction_force_along_axial_direction_contacts[
+            ..., no_penetration_idx
+        ] = 0.0
         kinetic_friction_force_along_rolling_direction_contacts[
             ..., no_intersection_idx
         ] = 0.0
@@ -922,12 +959,16 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
         # axial direction has to be in plane, it cannot be out of plane. We are projecting rod element tangent vector in
         # to the plane. So friction forces can only be in plane forces and not out of plane.
 
-
-        tangent_along_normal_direction = _batch_dot(normals_on_elements,tangents)
-        tangent_perpendicular_to_normal_direction = tangents -  _batch_product_k_ik_to_ik(tangent_along_normal_direction,normals_on_elements)
+        tangent_along_normal_direction = _batch_dot(normals_on_elements, tangents)
+        tangent_perpendicular_to_normal_direction = (
+            tangents
+            - _batch_product_k_ik_to_ik(
+                tangent_along_normal_direction, normals_on_elements
+            )
+        )
 
         tangent_perpendicular_to_normal_direction_mag = _batch_norm(
-        tangent_perpendicular_to_normal_direction
+            tangent_perpendicular_to_normal_direction
         )
 
         # Normalize tangent_perpendicular_to_normal_direction. This is axial direction for plane. Here we are adding
@@ -937,16 +978,19 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
             tangent_perpendicular_to_normal_direction,
         )
 
-
         # first apply axial kinetic friction
-        velocity_mag_along_axial_direction = _batch_dot(element_velocity, axial_direction)
+        velocity_mag_along_axial_direction = _batch_dot(
+            element_velocity, axial_direction
+        )
         velocity_along_axial_direction = _batch_product_k_ik_to_ik(
             velocity_mag_along_axial_direction, axial_direction
         )
 
         # Friction forces depends on the direction of velocity, in other words sign
         # of the velocity vector.
-        velocity_sign_along_axial_direction = np.sign(velocity_mag_along_axial_direction)
+        velocity_sign_along_axial_direction = np.sign(
+            velocity_mag_along_axial_direction
+        )
         # Check top for sign convention
         kinetic_mu = 0.5 * (
             kinetic_mu_forward * (1 + velocity_sign_along_axial_direction)
@@ -959,16 +1003,22 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
 
         # Now rolling kinetic friction
         rolling_direction = _batch_cross(axial_direction, normals_on_elements)
-        torque_arm = -_batch_product_k_ik_to_ik(radius,normals_on_elements)
-        velocity_along_rolling_direction = _batch_dot(element_velocity, rolling_direction)
-        velocity_sign_along_rolling_direction = np.sign(velocity_along_rolling_direction)
+        torque_arm = -_batch_product_k_ik_to_ik(radius, normals_on_elements)
+        velocity_along_rolling_direction = _batch_dot(
+            element_velocity, rolling_direction
+        )
+        velocity_sign_along_rolling_direction = np.sign(
+            velocity_along_rolling_direction
+        )
 
         directors_transpose = _batch_matrix_transpose(director_collection)
 
         # w_rot = Q.T @ omega @ Q @ r
         rotation_velocity = _batch_matvec(
             directors_transpose,
-            _batch_cross(omega_collection, _batch_matvec(director_collection, torque_arm)),
+            _batch_cross(
+                omega_collection, _batch_matvec(director_collection, torque_arm)
+            ),
         )
         rotation_velocity_along_rolling_direction = _batch_dot(
             rotation_velocity, rolling_direction
@@ -1000,8 +1050,6 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
         # force on the element. Thus lets set kinetic friction force to 0.0 for the no contact points.
         kinetic_friction_force_along_axial_direction[..., no_contact_idx] = 0.0
 
-        
-        
         # Apply kinetic friction in rolling direction.
         kinetic_friction_force_along_rolling_direction = -(
             (1.0 - slip_function_along_rolling_direction)
@@ -1014,10 +1062,11 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
         # force on the element. Thus lets set kinetic friction force to 0.0 for the no contact points.
         kinetic_friction_force_along_rolling_direction[..., no_contact_idx] = 0.0
 
-
         # torque = Q @ r @ Fr
-        kinetic_rolling_torque = _batch_matvec(director_collection,_batch_cross(torque_arm, kinetic_friction_force_along_rolling_direction))
-        
+        kinetic_rolling_torque = _batch_matvec(
+            director_collection,
+            _batch_cross(torque_arm, kinetic_friction_force_along_rolling_direction),
+        )
 
         # now axial static friction
 
@@ -1031,14 +1080,15 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
         )
         # friction = min(mu N, gamma v)
         static_friction_force_along_axial_direction_contacts = -(
-            np.minimum(np.fabs(gamma*velocity_along_axial_direction), max_friction_force)
+            np.minimum(
+                np.fabs(gamma * velocity_along_axial_direction), max_friction_force
+            )
             * velocity_sign_along_axial_direction
             * axial_direction
         )
         # If rod element does not have any contact with plane, plane cannot apply friction
         # force on the element. Thus lets set static friction force to 0.0 for the no contact points.
         static_friction_force_along_axial_direction_contacts[..., no_contact_idx] = 0.0
-        
 
         # now rolling static friction
         # there is some normal, tangent and rolling directions inconsitency from Elastica
@@ -1064,21 +1114,27 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
         # noslip_force_sign = np.sign(noslip_force)
 
         static_friction_force_along_rolling_direction_contacts = (
-            np.minimum(np.fabs(gamma*velocity_along_rolling_direction), max_friction_force)
+            np.minimum(
+                np.fabs(gamma * velocity_along_rolling_direction), max_friction_force
+            )
             * velocity_sign_along_rolling_direction
             * rolling_direction
         )
         # If rod element does not have any contact with plane, plane cannot apply friction
         # force on the element. Thus lets set plane static friction force to 0.0 for the no contact points.
-        static_friction_force_along_rolling_direction_contacts[..., no_contact_idx] = 0.0
-        
+        static_friction_force_along_rolling_direction_contacts[
+            ..., no_contact_idx
+        ] = 0.0
+
         static_rolling_torque_contacts = _batch_matvec(
             director_collection,
-            _batch_cross(torque_arm, static_friction_force_along_rolling_direction_contacts),
+            _batch_cross(
+                torque_arm, static_friction_force_along_rolling_direction_contacts
+            ),
         )
 
-        #add up contribution from all contacts
-        
+        # add up contribution from all contacts
+
         kinetic_friction_force_along_axial_direction = np.zeros_like(element_velocity)
         kinetic_friction_force_along_rolling_direction = np.zeros_like(element_velocity)
         kinetic_rolling_torque = np.zeros_like(element_velocity)
@@ -1086,7 +1142,7 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
         static_friction_force_along_rolling_direction = np.zeros_like(element_velocity)
         static_rolling_torque = np.zeros_like(element_velocity)
 
-        #apply all forces and torques
+        # apply all forces and torques
         _elements_to_nodes_inplace(
             kinetic_friction_force_along_axial_direction, external_forces
         )
@@ -1101,6 +1157,7 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(
             static_friction_force_along_rolling_direction, external_forces
         )
         external_torques += static_rolling_torque
+
 
 # class RodParallelSDFSurfaceContact(NoContact,SDFCoordinateTransform):
 #     def __init__(self,
