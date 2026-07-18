@@ -90,7 +90,9 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, contact_sim, final_time, total_steps)
 
-    scene = Scene(rendering_fps, transparent_background=True)
+    scene = Scene()
+    scene.background.transparent = True
+
     # add torus mesh data
     scene_torus = SceneDynamicMesh("torus", torus, torus_post_processing_dict)
     scene_torus.transmit = 0.5  # slightly transparent to show contact
@@ -125,4 +127,5 @@ if __name__ == "__main__":
         rendering_name="cylinder_torus_hole_translation_contact",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

@@ -122,7 +122,9 @@ if __name__ == "__main__":
     plt.savefig("plot_damping.png", dpi=300, bbox_inches="tight")
     plt.show()
 
-    scene = svt.Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    scene = svt.Scene()
+    scene.background.color = [1, 1, 1, 0]
+
     # add cube mesh data
     for i, cube in enumerate(cubes):
         cube = SceneDynamicMesh(
@@ -158,4 +160,5 @@ if __name__ == "__main__":
         rendering_name="cube_plane_contact_damping",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

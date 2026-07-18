@@ -231,7 +231,7 @@ if __name__ == "__main__":
     plt.savefig("plot_path.png", dpi=300)
     plt.close()
 
-    scene = Scene(rendering_fps)
+    scene = Scene()
     # add cylinder mesh data
     scene_inside_cylinder = SceneDynamicMesh(
         "inside_cylinder", inside_cylinder, inside_cylinder_post_processing_dict
@@ -285,4 +285,5 @@ if __name__ == "__main__":
         rendering_name="Cylinders_on_rotating_disk",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

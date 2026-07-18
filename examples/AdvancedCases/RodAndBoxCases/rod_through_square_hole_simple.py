@@ -309,7 +309,8 @@ if __name__ == "__main__":
     # Rendering
     # ------------------------------#
 
-    scene = svt.Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    scene = svt.Scene()
+    scene.background.color = [1, 1, 1, 0]
 
     # add ground data
     scene_ground = svt.Plane("ground", ground_normal, distance)
@@ -362,4 +363,5 @@ if __name__ == "__main__":
         rendering_name="rod_through_square_hole_simple",
         multiprocessing_flag=True,
         final_time=final_time,
+        frames_per_second=rendering_fps,
     )

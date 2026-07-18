@@ -125,7 +125,8 @@ if __name__ == "__main__":
     plt.savefig("plot.png", dpi=300)
     plt.show()
 
-    scene = Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    scene = Scene()
+    scene.background.color = [1, 1, 1, 0]
 
     # add cube mesh data
     scene_cube = SceneDynamicMesh("cube", cube, cube_post_processing_dict)
@@ -162,4 +163,5 @@ if __name__ == "__main__":
         rendering_name="cube_on_tilting_plate",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

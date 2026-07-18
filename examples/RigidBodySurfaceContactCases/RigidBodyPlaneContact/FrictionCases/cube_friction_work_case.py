@@ -115,7 +115,9 @@ if __name__ == "__main__":
     plt.savefig("plot.png", dpi=300)
     plt.show()
 
-    scene = svt.Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    scene = svt.Scene()
+    scene.background.color = [1, 1, 1, 0]
+
     cube = SceneDynamicMesh("cube", cube, cube_post_processing_dict)
     cube.transmit = 0.5
     scene.append(cube)
@@ -147,4 +149,5 @@ if __name__ == "__main__":
         rendering_name="cube_friction_work",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

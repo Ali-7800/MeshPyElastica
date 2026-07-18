@@ -150,7 +150,9 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, chainmail_sim, final_time, total_steps)
 
-    scene = Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    scene = Scene()
+    scene.background.color = [1, 1, 1, 0]
+
     # add chain mesh data
     for jj, j in zip(range(ny), y_range):
         for ii, i in zip(range(nx), x_range):
@@ -185,4 +187,5 @@ if __name__ == "__main__":
         rendering_name="chainmail",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

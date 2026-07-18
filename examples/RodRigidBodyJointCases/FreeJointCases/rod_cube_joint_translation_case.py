@@ -246,7 +246,8 @@ if __name__ == "__main__":
     plt.savefig("plot_position_velocity_translation.png", dpi=300, bbox_inches="tight")
     plt.close()
 
-    scene = Scene(FPS=rendering_fps, transparent_background=True)
+    scene = Scene()
+    scene.background.transparent = True
 
     # Add camera
     location = [20, 5, 0]
@@ -277,4 +278,5 @@ if __name__ == "__main__":
         rendering_name="rod_pulling_cube",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

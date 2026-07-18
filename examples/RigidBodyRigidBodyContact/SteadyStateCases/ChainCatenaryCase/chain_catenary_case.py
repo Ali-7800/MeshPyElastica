@@ -103,7 +103,9 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, catenary_sim, final_time, total_steps)
 
-    scene = Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    scene = Scene()
+    scene.background.color = [1, 1, 1, 0]
+
     # add chain mesh data
     for i in range(n_links):
         scene_link = SceneDynamicMesh(
@@ -146,4 +148,5 @@ if __name__ == "__main__":
         rendering_name="chain_catenary",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

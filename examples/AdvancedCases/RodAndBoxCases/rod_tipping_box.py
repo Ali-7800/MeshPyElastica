@@ -312,7 +312,8 @@ if __name__ == "__main__":
     # Rendering
     # ------------------------------#
 
-    scene = svt.Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    scene = svt.Scene()
+    scene.background.color = [1, 1, 1, 0]
     # add ground data
     scene_ground = svt.Plane("ground", ground_normal, distance)
     scene_ground.color = [0.5, 0.5, 0.5]
@@ -367,4 +368,5 @@ if __name__ == "__main__":
         rendering_name="rod_tipping_box",
         multiprocessing_flag=True,
         final_time=final_time,
+        frames_per_second=rendering_fps,
     )

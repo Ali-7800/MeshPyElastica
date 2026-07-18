@@ -88,7 +88,8 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, absolute_motion_sim, final_time, total_steps)
 
-    scene = Scene(rendering_fps, transparent_background=True)
+    scene = Scene()
+    scene.background.transparent = True
 
     # add plate mesh data
     scene.append(SceneDynamicMesh("plate", plate, plate_post_processing_dict))
@@ -115,4 +116,5 @@ if __name__ == "__main__":
         rendering_name="rotating_plate",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

@@ -169,7 +169,8 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, double_pendulum_sim, final_time, total_steps)
 
-    scene = Scene(rendering_fps, transparent_background=True)
+    scene = Scene()
+    scene.background.transparent = True
 
     # add link data
     names = ["link_1_1", "link_1_2", "link_2_1", "link_2_2"]
@@ -204,4 +205,5 @@ if __name__ == "__main__":
         rendering_name="double_pendulum",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

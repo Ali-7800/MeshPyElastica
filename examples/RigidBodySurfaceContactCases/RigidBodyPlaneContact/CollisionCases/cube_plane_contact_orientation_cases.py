@@ -107,7 +107,9 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, contact_sim, final_time, total_steps)
 
-    scene = svt.Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    scene = svt.Scene()
+    scene.background.color = [1, 1, 1, 0]
+
     # add cube mesh data
     for i, cube in enumerate(cubes):
         cube = SceneDynamicMesh(
@@ -143,4 +145,5 @@ if __name__ == "__main__":
         rendering_name="cube_plane_contact",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

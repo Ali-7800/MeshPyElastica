@@ -149,7 +149,9 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, antagonstic_sim, final_time, total_steps)
 
-    scene = Scene(rendering_fps, transparent_background=True)
+    scene = Scene()
+    scene.background.transparent = True
+
     # add rod data
     for muscle_callback in [bicep.callback_dict, tricep.callback_dict]:
         scene.append(SceneRod("muscle", muscle_callback))
@@ -189,6 +191,7 @@ if __name__ == "__main__":
         rendering_name="virtual_muscle_antagonstic_{0}".format(muscle_type),
         multiprocessing_flag=True,
         final_time=final_time,
-        WIDTH=960,
-        HEIGHT=1080,
+        width=960,
+        height=1080,
+        frames_per_second=rendering_fps,
     )

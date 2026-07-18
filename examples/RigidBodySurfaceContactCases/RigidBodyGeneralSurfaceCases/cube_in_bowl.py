@@ -174,7 +174,8 @@ if __name__ == "__main__":
     plt.savefig("plot_energy.png", dpi=300, bbox_inches="tight")
     plt.close()
 
-    scene = Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    scene = Scene()
+    scene.background.color = [1, 1, 1, 0]
 
     # add cube data
     scene_cube = SceneDynamicMesh("cube", cube, post_processing_dict)
@@ -211,4 +212,5 @@ if __name__ == "__main__":
         rendering_name="cube_in_bowl",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

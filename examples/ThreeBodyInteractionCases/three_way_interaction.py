@@ -177,7 +177,8 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, three_body_interaction_sim, final_time, total_steps)
 
-    scene = Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    scene = Scene()
+    scene.background.color = [1, 1, 1, 0]
 
     # add cube mesh data
     scene_cube = SceneDynamicMesh("cube", cube, cube_post_processing_dict)
@@ -221,4 +222,5 @@ if __name__ == "__main__":
         rendering_name="three_way_interaction",
         multiprocessing_flag=True,
         final_time=final_time,
+        frames_per_second=rendering_fps,
     )

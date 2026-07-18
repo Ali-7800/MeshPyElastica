@@ -186,10 +186,9 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, four_bar_linkage_sim, final_time, total_steps)
 
-    # create plots
-    t = np.array(post_processing_dicts[0]["time"])
+    scene = Scene()
+    scene.background.transparent = True
 
-    scene = Scene(rendering_fps, transparent_background=True)
     # add link data
     names = ["rocker", "crank", "coupler"]
     for link, post_processing_dict, name in zip(links, post_processing_dicts, names):
@@ -220,4 +219,5 @@ if __name__ == "__main__":
         rendering_name="four_bar_linkage",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

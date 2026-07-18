@@ -109,7 +109,8 @@ if __name__ == "__main__":
     integrate(time_stepper, contact_sim, final_time, total_steps)
 
     # create new scene
-    scene = Scene(FPS=20, transparent_background=True)
+    scene = Scene()
+    scene.background.transparent = True
 
     # add rod data
     scene_rod = SceneRod("rod", rod_post_processing_dict)
@@ -143,4 +144,5 @@ if __name__ == "__main__":
         rendering_name="cube_rod_contact_rotation",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

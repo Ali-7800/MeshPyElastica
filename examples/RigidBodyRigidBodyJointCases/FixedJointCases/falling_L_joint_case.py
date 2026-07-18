@@ -130,7 +130,9 @@ if __name__ == "__main__":
     # create plots
     t = np.array(post_processing_dicts[0]["time"])
 
-    scene = svt.Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    scene = svt.Scene()
+    scene.background.color = [1, 1, 1, 0]
+
     # add link data
     names = ["link_1", "link_2"]
     colors = [[1, 0, 0], [0, 0, 1]]
@@ -168,4 +170,5 @@ if __name__ == "__main__":
         rendering_name="L_joint",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

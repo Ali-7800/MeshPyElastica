@@ -307,7 +307,8 @@ if __name__ == "__main__":
         dpi=300,
     )
 
-    scene = Scene(rendering_fps, transparent_background=True)
+    scene = Scene()
+    scene.background.transparent = True
 
     # add rod data
     scene.append(SceneRod("rod", rod_post_processing_dict))
@@ -335,4 +336,5 @@ if __name__ == "__main__":
         rendering_name="rod_relative_rotation",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

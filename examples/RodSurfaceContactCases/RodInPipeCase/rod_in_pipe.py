@@ -196,7 +196,8 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, pipe_sim, final_time, total_steps)
 
-    scene = Scene(rendering_fps, transparent_background=True)
+    scene = Scene()
+    scene.background.transparent = True
 
     # add rod data
     scene.append(SceneRod("rod", post_processing_dict))
@@ -251,17 +252,11 @@ if __name__ == "__main__":
         color=[1, 1, 1],
     )
 
-    # # add light where camera is located
-    # scene.add_light(
-    #     camera_id=pov_camera_id,
-    #     location=camera_location,
-    #     color=[1, 1, 1],
-    # )
-
     # render scene
     scene.render_video(
         output_images_directory="data",
         rendering_name="rod_in_pipe",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

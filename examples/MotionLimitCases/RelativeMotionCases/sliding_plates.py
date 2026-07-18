@@ -114,7 +114,9 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, relative_motion_sim, final_time, total_steps)
 
-    scene = Scene(rendering_fps, transparent_background=True)
+    scene = Scene()
+    scene.background.transparent = True
+
     # add top plate mesh data
     scene_top_plate = SceneDynamicMesh(
         "top_plate", top_plate, top_plate_post_processing_dict
@@ -152,4 +154,5 @@ if __name__ == "__main__":
         rendering_name="sliding_plates",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

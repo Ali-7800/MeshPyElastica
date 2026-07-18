@@ -167,7 +167,7 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, contact_sim, final_time, total_steps)
 
-    scene = Scene(rendering_fps)
+    scene = Scene()
 
     # add rod data
     scene_rod = SceneRod("rod", rod_post_processing_dict)
@@ -206,4 +206,5 @@ if __name__ == "__main__":
         rendering_name="rod_on_rotating_disk",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

@@ -135,7 +135,7 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, walker_sim, final_time, total_steps)
 
-    scene = svt.Scene(rendering_fps)
+    scene = svt.Scene()
     # add cube simulation data
     scene_front_cube = SceneDynamicMesh(
         "front_cube", front_cube, front_cube_post_processing_dict
@@ -185,4 +185,5 @@ if __name__ == "__main__":
         rendering_name="simple_walker",
         multiprocessing_flag=True,
         final_time=final_time,
+        frames_per_second=rendering_fps,
     )

@@ -153,7 +153,9 @@ if __name__ == "__main__":
     time_stepper = PositionVerlet()
     integrate(time_stepper, bending_sim, final_time, total_steps)
 
-    scene = Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    scene = Scene()
+    scene.background.color = [1, 1, 1, 0]
+
     # add arm data
     scene_arm = SceneRod("arm", arm_post_processing_dict)
     scene_arm.transmit = 0.8
@@ -192,4 +194,5 @@ if __name__ == "__main__":
         rendering_name="arm_bending",
         final_time=final_time,
         multiprocessing_flag=True,
+        frames_per_second=rendering_fps,
     )

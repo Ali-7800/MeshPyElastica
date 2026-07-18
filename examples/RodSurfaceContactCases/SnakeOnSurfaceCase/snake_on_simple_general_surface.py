@@ -226,7 +226,9 @@ if __name__ == "__main__":
 
     # Rendering
     t = np.array(post_processing_dict["time"])
-    scene = Scene(rendering_fps, background_color=[1, 1, 1, 0])
+    scene = Scene()
+    scene.background.color = [1, 1, 1, 0]
+
     # add snake data
     scene_rod = SceneRod("Snake", post_processing_dict)
     scene_rod.precision = 5
@@ -347,4 +349,5 @@ if __name__ == "__main__":
         rendering_name="snake_on_simple_general_surface_{0}_method".format(method),
         multiprocessing_flag=True,
         final_time=final_time,
+        frames_per_second=rendering_fps,
     )
