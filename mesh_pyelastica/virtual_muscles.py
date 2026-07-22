@@ -1128,12 +1128,12 @@ class RodVirtualMuscleParallelConnection(NoForces):
                 if not isinstance(control_point, np.ndarray):
                     raise TypeError(
                         "every vector to control point in every list in vectors_to_control_points_from_rod_elements"
-                        "must be a numpy array"
+                        " must be a numpy array"
                     )
                 if not control_point.shape == (3,):
                     raise ValueError(
                         "every vector to control point in every list in vectors_to_control_points_from_rod_elements"
-                        "must have shape (3,)"
+                        " must have shape (3,)"
                     )
         self.vectors_to_control_points_from_rod_elements = (
             vectors_to_control_points_from_rod_elements
