@@ -14,6 +14,7 @@ from collections import defaultdict
 from mesh_pyelastica.interaction import NoInteraction
 import inspect
 from numbers import Real
+from collections.abc import Callable
 
 
 @njit(cache=True)
@@ -26,8 +27,8 @@ def _compute_force_directions(control_points):
     start_muscle_direction = control_points[:, 1] - control_points[:, 0]
     end_muscle_direction = control_points[:, -2] - control_points[:, -1]
     return (
-        start_muscle_direction / np.linalg.norm(start_muscle_direction),
-        end_muscle_direction / np.linalg.norm(end_muscle_direction),
+        start_muscle_direction / (np.linalg.norm(start_muscle_direction) + 1e-14),
+        end_muscle_direction / (np.linalg.norm(end_muscle_direction) + 1e-14),
     )
 
 
@@ -84,15 +85,79 @@ def _compute_radius(volume, current_length):
 
 
 class VirtualMuscle:
+    """
+    This class represents a muscle with configurable passive and active
+    force-length behavior. The muscle is modeled as a constant-volume actuator,
+    allowing its radius to change as its length changes. It also provides
+    utilities for computing endpoint forces, radial contact forces, and
+    recording simulation data for post-processing.
+
+    Parameters
+    ----------
+    passive_length : float
+        Rest length of the passive muscle (zero activation).
+    active_length : float
+        Rest length of the fully activated muscle.
+    radius : float
+        Initial muscle radius.
+    passive_force : callable
+        Function defining the passive force-length relationship. Must have
+        the signature
+
+            passive_force(change_in_length)
+
+        where ``change_in_length`` is the difference between the current
+        muscle length and the passive rest length.
+    active_force : callable
+        Function defining the active force-length relationship. Must have
+        the signature
+
+            active_force(change_in_length)
+
+    step_skip : int
+        Number of simulation steps between callback recordings.
+
+    Notes
+    -----
+    By default,
+
+    * The muscle rest length is linearly interpolated between
+      ``passive_length`` and ``active_length`` according to the activation
+      value.
+    * The muscle force is linearly interpolated between the passive and
+      active force models.
+
+    Both behaviors can be customized by assigning new
+    ``rest_length_function`` and ``forcing_function``.
+    """
+
     def __init__(
         self,
-        passive_length,
-        active_length,
-        radius,
-        passive_force,
-        active_force,
-        step_skip,
+        passive_length: np.float64,
+        active_length: np.float64,
+        radius: np.float64,
+        passive_force: Callable,
+        active_force: Callable,
+        step_skip: int,
     ):
+        """
+        Initialize a virtual muscle.
+
+        Parameters
+        ----------
+        passive_length : float
+            Passive (unactuated) rest length.
+        active_length : float
+            Fully activated rest length.
+        radius : float
+            Initial muscle radius.
+        passive_force : callable
+            Passive force-length function.
+        active_force : callable
+            Active force-length function.
+        step_skip : int
+            Callback recording interval.
+        """
         if not isinstance(passive_length, Real):
             raise TypeError("passive_length must be a real number")
         if passive_length <= 0:
@@ -136,10 +201,34 @@ class VirtualMuscle:
 
     @property
     def rest_length_function(self):
+        """
+        Callable used to compute the current muscle rest length.
+
+        Returns
+        -------
+        callable
+            Function with signature
+
+                f(passive_length, active_length, activation_value)
+
+            returning the current rest length.
+        """
         return self._rest_length_function
 
     @rest_length_function.setter
     def rest_length_function(self, value):
+        """
+        Set the muscle rest-length interpolation function.
+
+        Parameters
+        ----------
+        value : callable
+            Function with signature
+
+                f(passive_length, active_length, activation_value)
+
+            returning the desired rest length.
+        """
         if not callable(value):
             raise TypeError("rest_legnth_function must be callable")
         try:
@@ -154,14 +243,41 @@ class VirtualMuscle:
 
     @rest_length_function.deleter
     def rest_length_function(self):
+        """
+        Reset the rest-length function to the default linear interpolation.
+        """
         self._rest_length_function = linear_interp
 
     @property
     def forcing_function(self):
+        """
+        Callable used to compute muscle force.
+
+        Returns
+        -------
+        callable
+            Function with signature
+
+                f(change_in_length, activation_value)
+
+            returning the scalar muscle force.
+        """
         return self._forcing_function
 
     @forcing_function.setter
     def forcing_function(self, value):
+        """
+        Set the muscle force model.
+
+        Parameters
+        ----------
+        value : callable
+            Function with signature
+
+                f(change_in_length, activation_value)
+
+            returning the scalar muscle force.
+        """
         if not callable(value):
             raise TypeError("forcing_function must be callable")
         try:
@@ -176,19 +292,68 @@ class VirtualMuscle:
 
     @forcing_function.deleter
     def forcing_functionn(self):
+        """
+        Reset the force model to the default interpolation between passive
+        and active force curves.
+        """
         self._forcing_function = lambda x, activation_value: linear_interp(
             self.passive_force(x), self.active_force(x), activation_value
         )
 
     @staticmethod
     def compute_length(control_points):
+        """
+        Compute the muscle centerline length.
+
+        Parameters
+        ----------
+        control_points : ndarray, shape (3, N)
+            Muscle control points.
+
+        Returns
+        -------
+        float
+            Total muscle length.
+        """
         return _compute_length(control_points)
 
     def compute_radius(self, current_length):
+        """
+        Compute the current muscle radius assuming constant volume.
+
+        Parameters
+        ----------
+        current_length : float
+            Current muscle length.
+
+        Returns
+        -------
+        float
+            Updated muscle radius.
+        """
         return np.sqrt(self.volume / (np.pi * current_length))
 
     @staticmethod
     def compute_force_directions(control_points):
+        """
+        Compute endpoint force directions.
+
+        Parameters
+        ----------
+        control_points : ndarray, shape (3, N)
+            Muscle control points.
+
+        Returns
+        -------
+        tuple
+            Tuple containing
+
+            - start_direction : ndarray, shape (3,)
+            - end_direction : ndarray, shape (3,)
+
+            Unit vectors describing the force directions at the two muscle
+            attachment points.
+        """
         return _compute_force_directions(control_points)
 
     def copy(self):
@@ -200,11 +365,32 @@ class VirtualMuscle:
             self.active_force,
             self.step_skip,
         )
+        """
+        Create a copy of the muscle.
+
+        Returns
+        -------
+        VirtualMuscle
+            Independent copy with identical parameters and custom force/rest
+            length functions.
+        """
         new_muscle.rest_length_function = self.rest_length_function
         new_muscle.forcing_function = self.forcing_function
         return new_muscle
 
     def update_callback(self, time, current_muscle_length, control_points):
+        """
+        Record muscle state for post-processing.
+
+        Parameters
+        ----------
+        time : float
+            Simulation time.
+        current_muscle_length : float
+            Current muscle length.
+        control_points : ndarray, shape (3, N)
+            Current muscle control points.
+        """
         if self.current_step == 1:
             self.callback_dict["position"].append(control_points)
             self.callback_dict["radius"].append(
@@ -221,6 +407,30 @@ class VirtualMuscle:
         self.current_step += 1
 
     def compute_force(self, control_points, activation_value):
+        """
+        Compute the muscle endpoint forces.
+
+        Parameters
+        ----------
+        control_points : ndarray, shape (3, N)
+            Muscle control points.
+        activation_value : float
+            Muscle activation level, typically between 0 and 1.
+
+        Returns
+        -------
+        tuple
+            Tuple containing
+
+            - current_muscle_length : float
+            - current_force_magnitude : float
+            - start_direction : ndarray, shape (3,)
+            - end_direction : ndarray, shape (3,)
+
+            The force applied at each attachment point is
+
+            ``force = current_force_magnitude * direction``.
+        """
         current_muscle_length = self.compute_length(control_points)
         current_rest_length = self.rest_length_function(
             self.passive_length, self.active_length, activation_value
@@ -238,9 +448,46 @@ class VirtualMuscle:
 
     @staticmethod
     def compute_radial_distance(control_points):
+        """
+        Compute the radial distance of the muscle from its reference axis.
+
+        Parameters
+        ----------
+        control_points : ndarray, shape (3, N)
+
+        Returns
+        -------
+        tuple
+            Tuple containing
+
+            - radial_distance : float
+            - unit_radial_vec : ndarray, shape (3,)
+
+            Radial distance and outward unit radial direction.
+        """
         return _compute_radial_distance(control_points)
 
     def compute_contact_force(self, control_points, contact_k, cavity_radius):
+        """
+        Compute the contact force between the muscle and a cylindrical cavity.
+
+        Contact is modeled as a linear penalty force that activates only when
+        the muscle extends beyond the cavity radius.
+
+        Parameters
+        ----------
+        control_points : ndarray, shape (3, N)
+            Muscle control points.
+        contact_k : float
+            Contact stiffness coefficient.
+        cavity_radius : float
+            Radius of the enclosing cavity.
+
+        Returns
+        -------
+        ndarray, shape (3,)
+            Contact force acting on the muscle.
+        """
         radial_distance, unit_radial_vec = self.compute_radial_distance(control_points)
         return (
             contact_k * np.minimum(cavity_radius - radial_distance, 0) * unit_radial_vec
@@ -249,70 +496,92 @@ class VirtualMuscle:
 
 class RigidBodyRigidBodyVirtualMuscleConnection(FreeJoint):
     """
-    This class creates a virtual muscle joint between two rigid bodies at a point offset from
-    the center of mass of each of the rigid bodies. This joint constrains the relative movement between
-    one point fixed with respect to each rigid body's frame of reference by applying
-    restoring forces.
+    This class creates a virtual muscle between two rigid bodies using two control points offset from
+    the center of mass of each of the rigid bodies. The forces on the two rigid bodies are
+    based on the given virtual muscle, activation function, and distance between defined control points.
 
 
     Attributes
     ----------
     virtual_muscle: VirtualMuscle
-        virtual muscle class object
+        Virtual muscle class instance
     vector_to_point_from_system_one_CoM : numpy array (3,)
-        Vector to joint point with respect to the first rigid body's center of mass in body frame.
+        Vector to control point with respect to the first rigid body's center of mass in body frame.
     vector_to_point_from_system_two_CoM : numpy array (3,)
-        Vector to joint point with respect to the second rigid body's center of mass in body frame.
+        Vector to control point with respect to the second rigid body's center of mass in body frame.
     activation_function: callable
-        virtual muscle state as function of time (should be between 0 and 1)
+        Virtual muscle state as function of time (should be return 1 value)
     nu: float
-        Damping coefficient of the joint.
+        Damping coefficient of the muscle.
     """
 
     def __init__(
         self,
-        virtual_muscle,
-        vector_to_point_from_system_one_CoM,
-        vector_to_point_from_system_two_CoM,
-        activation_function,
-        nu,
+        virtual_muscle: VirtualMuscle,
+        vector_to_point_from_system_one_CoM: np.ndarray,
+        vector_to_point_from_system_two_CoM: np.ndarray,
+        activation_function: Callable,
+        nu: np.float64 = np.float64(0.0),
     ):
         """
 
         Parameters
         ----------
         virtual_muscle: VirtualMuscle
-            virtual muscle class object
+            Virtual muscle class instance
         vector_to_point_from_system_one_CoM : numpy array (3,)
-            Vector to joint point with respect to the first rigid body's center of mass in body frame.
+            Vector to control point with respect to the first rigid body's center of mass in body frame.
         vector_to_point_from_system_two_CoM : numpy array (3,)
-            Vector to joint point with respect to the second rigid body's center of mass in body frame.
+            Vector to control point with respect to the second rigid body's center of mass in body frame.
         activation_function: callable
-            virtual muscle state as function of time (should be between 0 and 1)
+            Virtual muscle state as function of time (should be return 1 value)
         nu: float
-            Damping coefficient of the joint.
-
+            Damping coefficient of the muscle.
 
         """
-        self.nu = nu
-        self.vector_to_point_from_system_one_CoM = vector_to_point_from_system_one_CoM
-        self.vector_to_point_from_system_two_CoM = vector_to_point_from_system_two_CoM
+        if not isinstance(virtual_muscle, VirtualMuscle):
+            raise TypeError(
+                "virtual_muscle must be an instance of the VirtualMuscle class"
+            )
         self.virtual_muscle = virtual_muscle
+        if not isinstance(vector_to_point_from_system_one_CoM, np.ndarray):
+            raise TypeError("vector_to_point_from_system_one_CoM must be a numpy array")
+        if not (vector_to_point_from_system_one_CoM.shape) == (3,):
+            raise ValueError(
+                f"vector_to_point_from_system_one_CoM must have shape (3,) but has shape {vector_to_point_from_system_one_CoM.shape}"
+            )
+        self.vector_to_point_from_system_one_CoM = vector_to_point_from_system_one_CoM
+        if not isinstance(vector_to_point_from_system_two_CoM, np.ndarray):
+            raise TypeError("vector_to_point_from_system_two_CoM must be a numpy array")
+        if not (vector_to_point_from_system_two_CoM.shape) == (3,):
+            raise ValueError(
+                f"vector_to_point_from_system_two_CoM must have shape (3,) but has shape {vector_to_point_from_system_two_CoM.shape}"
+            )
+        self.vector_to_point_from_system_two_CoM = vector_to_point_from_system_two_CoM
+        if not callable(activation_function):
+            raise TypeError("activation must be callable")
+        try:
+            inspect.signature(activation_function).bind(None)
+        except (TypeError, ValueError):
+            # ValueError handles non-callable objects passed to inspect.signature
+            raise ValueError("activation function must take one argument time")
         self.activation_function = activation_function
+        if not isinstance(nu, Real):
+            raise TypeError("Damping constant nu must be a real number")
+        if nu < 0:
+            raise ValueError("Damping constant nu must be a non negative number")
+        self.nu = nu
 
     def apply_forces(self, system_one, index_one, system_two, index_two, time):
         """
-        Apply joint force to the connected objects.
+        Apply muscle forces to the connected objects.
 
         Parameters
         ----------
         system_one : object
-            Mesh rigid-body object
+            rigid-body object
         system_two : object
-            Mesh rigid-body object
-
-        Returns
-        -------
+            rigid-body object
 
         """
         control_points = np.zeros((3, 2))
@@ -374,56 +643,79 @@ class RigidBodyRigidBodyVirtualMuscleConnection(FreeJoint):
 
 class MultiRigidBodyVirtualMuscleInteraction(NoInteraction):
     """
-    This class creates a virtual muscle interaction between two rigid bodies at a point offset from
-    the center of mass of each of the rigid bodies that passes through other rigid bodies. This interaction constrains the relative movement between
-    one point fixed with respect to each rigid body's frame of reference by applying restoring forces.
+    This class creates a virtual muscle between N rigid bodies using N control points offset from
+    the center of mass of each of the rigid bodies. The forces on the first and last rigid bodies are
+    based on the given virtual muscle, activation function, and total distance between defined control points.
 
 
     Attributes
     ----------
     virtual_muscle: VirtualMuscle
-        virtual muscle class object
+        Virtual muscle class instance
     vectors_to_point_from_system_CoM : numpy array (3,N)
-        Vector to joint point with respect to the each rigid body's center of mass in body frame.
+        Vectors to control points with respect to the each rigid body's center of mass in body frame.
     activation_function: callable
-        virtual muscle state as function of time (should be between 0 and 1)
+        Virtual muscle state as function of time (should be return 1 value)
     nu: float
-        Damping coefficient of the joint.
+        Damping coefficient of the muscle.
     """
 
     def __init__(
-        self, virtual_muscle, vectors_to_point_from_system_CoM, activation_function, nu
+        self,
+        virtual_muscle: VirtualMuscle,
+        vectors_to_point_from_system_CoM: np.ndarray,
+        activation_function: Callable,
+        nu: np.float64 = np.float64(0.0),
     ):
         """
 
         Parameters
         ----------
         virtual_muscle: VirtualMuscle
-            virtual muscle class object
+            Virtual muscle class instance
         vectors_to_point_from_system_CoM : numpy array (3,N)
-            Vector to joint point with respect to the each rigid body's center of mass in body frame.
+            Vectors to control points with respect to the each rigid body's center of mass in body frame.
         activation_function: callable
-            virtual muscle state as function of time (should be between 0 and 1)
+            Virtual muscle state as function of time (should be return 1 value)
         nu: float
-            Damping coefficient of the joint.
-
+            Damping coefficient of the muscle.
 
         """
-        self.nu = nu
-        self.vectors_to_point_from_system_CoM = vectors_to_point_from_system_CoM
+        if not isinstance(virtual_muscle, VirtualMuscle):
+            raise TypeError(
+                "virtual_muscle must be an instance of the VirtualMuscle class"
+            )
         self.virtual_muscle = virtual_muscle
+        if not isinstance(vectors_to_point_from_system_CoM, np.ndarray):
+            raise TypeError("vectors_to_point_from_system_CoM must be a numpy array")
+        if not (vectors_to_point_from_system_CoM.shape[0]) == 3:
+            raise ValueError(
+                f"vector_to_point_from_system_one_CoM must have shape (3,N) but has shape {vectors_to_point_from_system_CoM.shape}"
+            )
+        self.vectors_to_point_from_system_CoM = vectors_to_point_from_system_CoM
+
+        if not callable(activation_function):
+            raise TypeError("activation must be callable")
+        try:
+            inspect.signature(activation_function).bind(None)
+        except (TypeError, ValueError):
+            # ValueError handles non-callable objects passed to inspect.signature
+            raise ValueError("activation function must take one argument time")
         self.activation_function = activation_function
+        if not isinstance(nu, Real):
+            raise TypeError("Damping constant nu must be a real number")
+        if nu < 0:
+            raise ValueError("Damping constant nu must be a non negative number")
+        self.nu = nu
 
     def apply_interaction(self, time, **kwargs):
         """
-        Apply joint force to the connected objects.
+        Apply muscle force to the connected objects.
 
         Parameters
         ----------
-        system_one : object
-            Mesh rigid-body object
-        system_two : object
-            Mesh rigid-body object
+        systems : object
+            rigid-body object
 
         Returns
         -------
@@ -477,58 +769,100 @@ class MultiRigidBodyVirtualMuscleInteraction(NoInteraction):
 
 class RigidBodyVirtualMuscleForcing(NoForces):
     """
-    Parameters
+    This class creates a virtual muscle between a rigid body and the world using two control points, one offset from
+    the center of mass of the rigid body and the other one at a fixed world position. The forces on rigid body are
+    based on the given virtual muscle, activation function, and distance between defined control points.
+
+
+    Attributes
     ----------
-    k: float
-        Stiffness coefficient of the joint.
-    nu: float
-        Damping coefficient of the joint.
+    virtual_muscle: VirtualMuscle
+        Virtual muscle class instance
     vector_to_point_from_CoM : numpy array (3,)
-        Vector to connection point on the rigid body with respect to rigid body center of mass in body frame.
+        Vector to control point with respect to the rigid body's center of mass in body frame.
     point_position : numpy array (3,)
-        Position of the spring connection point with respect to the world frame.
-    distance_function:
-        distance between the two points as a function of time
+        Vector to second control point in world frame.
+    activation_function: callable
+        Virtual muscle state as function of time (should be return 1 value)
+    nu: float
+        Damping coefficient of the muscle.
+    point_velocity: numpy array (3,)
+        Second control point velocity in world frame.
     """
 
     def __init__(
         self,
-        vector_to_point_from_CoM,
-        point_position,
-        virtual_muscle,
-        nu,
-        activation_function,
-        point_velocity=np.zeros(3),
+        virtual_muscle: VirtualMuscle,
+        vector_to_point_from_CoM: np.ndarray,
+        point_position: np.ndarray,
+        activation_function: Callable,
+        nu: np.float64 = np.float64(0.0),
+        point_velocity: np.ndarray = np.zeros(3),
     ):
         """
         Parameters
         ----------
+        virtual_muscle: VirtualMuscle
+            Virtual muscle class instance
         vector_to_point_from_CoM : numpy array (3,)
-            Vector to connection point on the rigid body with respect to rigid body center of mass in body frame.
+            Vector to control point with respect to the rigid body's center of mass in body frame.
         point_position : numpy array (3,)
-            Position of the spring connection point with respect to the world frame.
-        distance_function:
-            distance between the two points as a function of time
-        point_velocity : numpy array (3,)
-            velocity of the spring connection point with respect to the world frame.
+            Vector to second control point in world frame.
+        activation_function: callable
+            Virtual muscle state as function of time (should be return 1 value)
+        nu: float
+            Damping coefficient of the muscle.
+        point_velocity: numpy array (3,)
+            Second control point velocity in world frame.
         """
-        self.vector_to_point_from_CoM = vector_to_point_from_CoM
-        self.point_position = point_position
-        self.point_velocity = point_velocity
+        if not isinstance(virtual_muscle, VirtualMuscle):
+            raise TypeError(
+                "virtual_muscle must be an instance of the VirtualMuscle class"
+            )
         self.virtual_muscle = virtual_muscle
+        if not isinstance(vector_to_point_from_CoM, np.ndarray):
+            raise TypeError("vector_to_point_from_CoM must be a numpy array")
+        if not (vector_to_point_from_CoM.shape) == (3,):
+            raise ValueError(
+                f"vector_to_point_from_CoM must have shape (3,) but has shape {vector_to_point_from_CoM.shape}"
+            )
+        self.vector_to_point_from_CoM = vector_to_point_from_CoM
+        if not isinstance(point_position, np.ndarray):
+            raise TypeError("point_position must be a numpy array")
+        if not (point_position.shape) == (3,):
+            raise ValueError(
+                f"point_position must have shape (3,) but has shape {point_position.shape}"
+            )
+        self.point_position = point_position
+        if not callable(activation_function):
+            raise TypeError("activation must be callable")
+        try:
+            inspect.signature(activation_function).bind(None)
+        except (TypeError, ValueError):
+            # ValueError handles non-callable objects passed to inspect.signature
+            raise ValueError("activation function must take one argument time")
         self.activation_function = activation_function
+        if not isinstance(nu, Real):
+            raise TypeError("Damping constant nu must be a real number")
+        if nu < 0:
+            raise ValueError("Damping constant nu must be a non negative number")
         self.nu = nu
+        if not isinstance(point_velocity, np.ndarray):
+            raise TypeError("point_velocity must be a numpy array")
+        if not (point_velocity.shape) == (3,):
+            raise ValueError(
+                f"point_velocity must have shape (3,) but has shape {point_velocity.shape}"
+            )
+        self.point_velocity = point_velocity
 
     def apply_forces(self, system, time):
         """
-        Apply joint force to the connected rod objects.
+        Apply force to the connected rigid body object.
 
         Parameters
         ----------
         system : object
             rigid-body object
-        Returns
-        -------
 
         """
         vector_to_point_world = (
@@ -564,65 +898,92 @@ class RigidBodyVirtualMuscleForcing(NoForces):
 
 class RodRodVirtualMuscleConnection(FreeJoint):
     """
-    This class creates a virtual muscle joint between two rod elements at a point offset from
-    the center of mass of each of the rod element.
+    This class creates a virtual muscle between two rod elements using two control points offset from
+    the center of mass of each of element. The forces on the two rod elements are
+    based on the given virtual muscle, activation function, and distance between defined control points.
 
 
     Attributes
     ----------
     virtual_muscle: VirtualMuscle
-        virtual muscle class object
+        Virtual muscle class instance
     vector_to_point_from_system_one_CoM : numpy array (3,)
-        Vector to joint point with respect to the first element's center of mass in body frame.
+        Vector to control point with respect to the first rigid body's center of mass in body frame.
     vector_to_point_from_system_two_CoM : numpy array (3,)
-        Vector to joint point with respect to the second element's center of mass in body frame.
+        Vector to control point with respect to the second rigid body's center of mass in body frame.
     activation_function: callable
-        virtual muscle state as function of time (should be between 0 and 1)
+        Virtual muscle state as function of time (should be return 1 value)
     nu: float
-        Damping coefficient of the joint.
+        Damping coefficient of the muscle.
     """
 
     def __init__(
         self,
-        virtual_muscle,
-        vector_to_point_from_system_one_CoM,
-        vector_to_point_from_system_two_CoM,
-        activation_function,
-        nu,
+        virtual_muscle: VirtualMuscle,
+        vector_to_point_from_system_one_CoM: np.ndarray,
+        vector_to_point_from_system_two_CoM: np.ndarray,
+        activation_function: Callable,
+        nu: np.float64 = np.float64(0.0),
     ):
         """
 
         Parameters
         ----------
         virtual_muscle: VirtualMuscle
-            virtual muscle class object
+            Virtual muscle class instance
         vector_to_point_from_system_one_CoM : numpy array (3,)
-            Vector to joint point with respect to the first element's center of mass in body frame.
+            Vector to control point with respect to the first rigid body's center of mass in body frame.
         vector_to_point_from_system_two_CoM : numpy array (3,)
-            Vector to joint point with respect to the second element's center of mass in body frame.
+            Vector to control point with respect to the second rigid body's center of mass in body frame.
         activation_function: callable
-            virtual muscle state as function of time (should be between 0 and 1)
+            Virtual muscle state as function of time (should be return 1 value)
         nu: float
-            Damping coefficient of the joint.
-
+            Damping coefficient of the muscle.
 
         """
-        self.nu = nu
-        self.vector_to_point_from_system_one_CoM = vector_to_point_from_system_one_CoM
-        self.vector_to_point_from_system_two_CoM = vector_to_point_from_system_two_CoM
+        if not isinstance(virtual_muscle, VirtualMuscle):
+            raise TypeError(
+                "virtual_muscle must be an instance of the VirtualMuscle class"
+            )
         self.virtual_muscle = virtual_muscle
+        if not isinstance(vector_to_point_from_system_one_CoM, np.ndarray):
+            raise TypeError("vector_to_point_from_system_one_CoM must be a numpy array")
+        if not (vector_to_point_from_system_one_CoM.shape) == (3,):
+            raise ValueError(
+                f"vector_to_point_from_system_one_CoM must have shape (3,) but has shape {vector_to_point_from_system_one_CoM.shape}"
+            )
+        self.vector_to_point_from_system_one_CoM = vector_to_point_from_system_one_CoM
+        if not isinstance(vector_to_point_from_system_two_CoM, np.ndarray):
+            raise TypeError("vector_to_point_from_system_two_CoM must be a numpy array")
+        if not (vector_to_point_from_system_two_CoM.shape) == (3,):
+            raise ValueError(
+                f"vector_to_point_from_system_two_CoM must have shape (3,) but has shape {vector_to_point_from_system_two_CoM.shape}"
+            )
+        self.vector_to_point_from_system_two_CoM = vector_to_point_from_system_two_CoM
+        if not callable(activation_function):
+            raise TypeError("activation must be callable")
+        try:
+            inspect.signature(activation_function).bind(None)
+        except (TypeError, ValueError):
+            # ValueError handles non-callable objects passed to inspect.signature
+            raise ValueError("activation function must take one argument time")
         self.activation_function = activation_function
+        if not isinstance(nu, Real):
+            raise TypeError("Damping constant nu must be a real number")
+        if nu < 0:
+            raise ValueError("Damping constant nu must be a non negative number")
+        self.nu = nu
 
     def apply_forces(self, system_one, index_one, system_two, index_two, time):
         """
-        Apply joint force to the connected objects.
+        Apply muscles forces to the connected elements.
 
         Parameters
         ----------
         system_one : object
-            Mesh rigid-body object
+            rod object
         system_two : object
-            Mesh rigid-body object
+            rod object
 
         Returns
         -------
@@ -697,54 +1058,114 @@ class RodRodVirtualMuscleConnection(FreeJoint):
 
 class RodVirtualMuscleParallelConnection(NoForces):
     """
-    Parameters
+    This class creates a virtual muscle along rod element using control points offset from
+    the center of mass of each of element. The forces on the first and last rod elements are
+    based on the given virtual muscle, activation function, and distance between defined control points.
+
+
+    Attributes
     ----------
-    k: float
-        Stiffness coefficient of the joint.
-    nu: float
-        Damping coefficient of the joint.
-    vector_to_point_from_CoM : numpy array (3,)
-        Vector to connection point on the rigid body with respect to rigid body center of mass in body frame.
-    point_position : numpy array (3,)
-        Position of the spring connection point with respect to the world frame.
-    distance_function:
-        distance between the two points as a function of time
+    virtual_muscle: VirtualMuscle
+        Virtual muscle class instance
+    start_element_connection_idx : int
+        index of the first element connected to the muscle.
+    start_element_connection_idx : int
+        index of the last element connected to the muscle.
+    vectors_to_control_points_from_rod_elements : list of n_elem lists containing the m vectors to control points from rod elements
+            Vector to connection point on the rigid body with respect to rigid body center of mass in body frame.
+    activation_function: callable
+        Virtual muscle state as function of time (should be return 1 value)
+    contact_k: float
+        Contact constant assuming the muscle is in a cavity in the rod.
+    cavity_radius: float
+        Cavity radius assuming the muscle is in a cavity in the rod.
     """
 
     def __init__(
         self,
-        vectors_to_control_points_from_rod_elements,
-        start_element_connection_idx,
-        end_element_connection_idx,
-        virtual_muscle,
-        activation_function,
-        contact_k=0,
-        cavity_radius=1,
+        virtual_muscle: VirtualMuscle,
+        start_element_connection_idx: int,
+        end_element_connection_idx: int,
+        vectors_to_control_points_from_rod_elements: list[list[np.ndarray]],
+        activation_function: Callable,
+        contact_k: np.float64 = np.float64(0),
+        cavity_radius: np.float64 = np.float64(1),
     ):
         """
         Parameters
         ----------
-        vectors_to_control_points_from_rod_elements : list of n_elem lists containing the vector to control points from rod elements
-            Vector to connection point on the rigid body with respect to rigid body center of mass in body frame.
+
         """
+
+        if not isinstance(virtual_muscle, VirtualMuscle):
+            raise TypeError(
+                "virtual_muscle must be an instance of the VirtualMuscle class"
+            )
+        self.virtual_muscle = virtual_muscle
+
+        if not isinstance(start_element_connection_idx, int):
+            raise TypeError("start_element_connection_idx must be an integer")
+        if not start_element_connection_idx >= 0:
+            raise ValueError("start_element_connection_idx must be non negative")
+        self.start_element_connection_idx = start_element_connection_idx
+
+        if not isinstance(end_element_connection_idx, int):
+            raise TypeError("end_element_connection_idx must be an integer")
+        if not end_element_connection_idx >= 0:
+            raise ValueError("end_element_connection_idx must be non negative")
+        self.end_element_connection_idx = end_element_connection_idx
+
+        if not isinstance(vectors_to_control_points_from_rod_elements, list):
+            raise TypeError(
+                "vectors_to_control_points_from_rod_elements must be a list"
+            )
+        for element in vectors_to_control_points_from_rod_elements:
+            if not isinstance(element, list):
+                raise TypeError(
+                    "every element in vectors_to_control_points_from_rod_elements must be a list"
+                )
+            for control_point in vectors_to_control_points_from_rod_elements:
+                if not isinstance(control_point, np.ndarray):
+                    raise TypeError(
+                        "every vector to control point in every list in vectors_to_control_points_from_rod_elements"
+                        "must be a numpy array"
+                    )
+                if not control_point.shape == (3,):
+                    raise ValueError(
+                        "every vector to control point in every list in vectors_to_control_points_from_rod_elements"
+                        "must have shape (3,)"
+                    )
         self.vectors_to_control_points_from_rod_elements = (
             vectors_to_control_points_from_rod_elements
         )
-        self.start_element_connection_idx = start_element_connection_idx
-        self.end_element_connection_idx = end_element_connection_idx
-        self.virtual_muscle = virtual_muscle
+
+        if not callable(activation_function):
+            raise TypeError("activation must be callable")
+        try:
+            inspect.signature(activation_function).bind(None)
+        except (TypeError, ValueError):
+            # ValueError handles non-callable objects passed to inspect.signature
+            raise ValueError("activation function must take one argument time")
         self.activation_function = activation_function
+        if not isinstance(contact_k, Real):
+            raise TypeError("contact_k must be a real number")
+        if contact_k < 0:
+            raise ValueError("contact_k must be a non negative number")
         self.contact_k = contact_k
+        if not isinstance(cavity_radius, Real):
+            raise TypeError("cavity_radius must be a real number")
+        if cavity_radius <= 0:
+            raise ValueError("cavity_radius must be a positive number")
         self.cavity_radius = cavity_radius
 
     def apply_forces(self, system, time):
         """
-        Apply joint force to the connected rod objects.
+        Apply muscle forces to rod object.
 
         Parameters
         ----------
         system : object
-            rigid-body object
+            rod object
         Returns
         -------
 
@@ -810,51 +1231,183 @@ class RodVirtualMuscleParallelConnection(NoForces):
 
 class RodVirtualMuscleGroupParallelConnection(NoForces):
     """
+    Apply multiple virtual muscles to a Cosserat rod in parallel.
+
+    This class efficiently evaluates a collection of :class:`VirtualMuscle`
+    objects and applies their forces and torques to a rod. Each muscle is
+    attached to one or more rod elements through user-defined control points
+    specified by local offsets from the element centers.
+
+    During each simulation step:
+
+    1. Control points are computed from the rod configuration.
+    2. Each muscle computes its current length and tensile force.
+    3. Muscle forces are distributed to the rod as external forces and torques.
+
     Parameters
     ----------
-    k: float
-        Stiffness coefficient of the joint.
-    nu: float
-        Damping coefficient of the joint.
-    vector_to_point_from_CoM : numpy array (3,)
-        Vector to connection point on the rigid body with respect to rigid body center of mass in body frame.
-    point_position : numpy array (3,)
-        Position of the spring connection point with respect to the world frame.
-    distance_function:
-        distance between the two points as a function of time
+    muscles : list[VirtualMuscle]
+        List of virtual muscle objects. Each muscle is responsible for
+        computing its own force magnitude from the current control point
+        positions and activation value.
+
+    elem_idx : list[array_like]
+        List containing the rod element indices associated with each muscle.
+
+        - A muscle spanning two cylinders typically contains two indices
+          (e.g. ``[0, 5]``).
+        - A spine muscle spanning the entire arm may contain many indices.
+
+        The length of each array determines the number of control points
+        supplied to the corresponding muscle.
+
+    vectors_to_control_points : list[(3, N) ndarray]
+        Local vectors from each element center to the corresponding muscle
+        control points, expressed in the element reference frame.
+
+        Each entry must have shape ``(3, len(elem_idx[i]))``.
+
+        For example
+
+        * a centered spine muscle uses zero vectors;
+        * bending muscles use radial offsets from the rod centerline.
+
+    activation_function : Callable
+        Function with signature
+
+        ``activation_function(time) -> ndarray``
+
+        returning one activation value for every muscle in ``muscles``.
+        The returned array must have length ``len(muscles)``.
+
+    Notes
+    -----
+    The ordering of
+
+    * ``muscles``,
+    * ``elem_idx``,
+    * ``vectors_to_control_points``,
+
+    must be identical so that entry ``i`` of each list describes the same
+    virtual muscle.
+
+    In the typical usage
+
+    - the first muscle is a spine muscle spanning the full arm;
+    - the remaining muscles connect adjacent cylinders and are positioned
+      around the arm circumference.
     """
 
     def __init__(
-        self, muscles, elem_idx, vectors_to_control_points, activation_function
+        self,
+        muscles: list[VirtualMuscle],
+        elem_idx,
+        vectors_to_control_points,
+        activation_function: Callable,
     ):
-        """
-        Parameters
-        ----------
-        vectors_to_control_points_from_rod_elements : list of n_elem lists containing the vector to control points from rod elements
-            Vector to connection point on the rigid body with respect to rigid body center of mass in body frame.
-        """
+        if not isinstance(muscles, list):
+            raise TypeError("muscles must be a list of VirtualMuscle instances")
+        if len(muscles) == 0:
+            raise ValueError("muscles cannot be empty")
+        for muscle in muscles:
+            if not isinstance(muscle, VirtualMuscle):
+                raise TypeError(
+                    "every element in muscles must be an instance of the VirtualMuscle class"
+                )
         self.muscles = muscles
         self.n_muscles = len(muscles)
+
+        if not isinstance(elem_idx, list):
+            raise TypeError("elem_idx must be a list")
+        if len(elem_idx) != self.n_muscles:
+            raise ValueError("elem_idx must have the same length as muscles")
+
+        for idx in elem_idx:
+            if not isinstance(idx, np.ndarray):
+                raise TypeError("every element in elem_idx must be a numpy array")
+            if idx.ndim != 1:
+                raise ValueError(
+                    "every element in elem_idx must be a one-dimensional array"
+                )
+            if len(idx) == 0:
+                raise ValueError(
+                    "every element in elem_idx must contain at least one element index"
+                )
+            if not np.issubdtype(idx.dtype, np.integer):
+                raise TypeError(
+                    "every element in elem_idx must contain integer indices"
+                )
+            if np.any(idx < 0):
+                raise ValueError("element indices must be non-negative")
+
+        if not isinstance(vectors_to_control_points, list):
+            raise TypeError("vectors_to_control_points must be a list")
+        if len(vectors_to_control_points) != self.n_muscles:
+            raise ValueError(
+                "vectors_to_control_points must have the same length as muscles"
+            )
+
+        for i, vectors in enumerate(vectors_to_control_points):
+            if not isinstance(vectors, np.ndarray):
+                raise TypeError(
+                    "every element in vectors_to_control_points must be a numpy array"
+                )
+            if vectors.ndim != 2:
+                raise ValueError(
+                    "every element in vectors_to_control_points must be a two-dimensional array"
+                )
+            if vectors.shape[0] != 3:
+                raise ValueError(
+                    "every element in vectors_to_control_points must have shape (3, N)"
+                )
+            if vectors.shape[1] != len(elem_idx[i]):
+                raise ValueError(
+                    "each vectors_to_control_points array must have one control point for every corresponding element index"
+                )
+
+        if not callable(activation_function):
+            raise TypeError("activation_function must be callable")
+        try:
+            inspect.signature(activation_function).bind(None)
+        except (TypeError, ValueError):
+            raise ValueError("activation_function must take one argument, time")
+
         self.elem_idx = np.hstack(elem_idx)
+
         self.start_idx = np.zeros(self.n_muscles, dtype=np.int64)
         self.end_idx = np.zeros(self.n_muscles, dtype=np.int64)
         for i, idx in enumerate(elem_idx):
-            self.start_idx[i] = self.end_idx[i - 1].copy()
+            if i > 0:
+                self.start_idx[i] = self.end_idx[i - 1]
             self.end_idx[i] = self.start_idx[i] + len(idx)
+
         self.vectors_to_control_points = np.hstack(vectors_to_control_points)
         self.activation_function = activation_function
 
     def apply_forces(self, system, time):
         """
-        Apply joint force to the connected rod objects.
+        Compute and apply all virtual muscle forces.
 
         Parameters
         ----------
-        system : object
-            rigid-body object
-        Returns
-        -------
+        system : CosseratRod
+            Rod receiving the muscle forces.
 
+        time : float
+            Current simulation time.
+
+        Notes
+        -----
+        The procedure performed each timestep is
+
+        1. Evaluate the activation function.
+        2. Compute the world-space locations of every muscle control point.
+        3. Evaluate each virtual muscle to obtain
+           - current muscle length,
+           - force magnitude,
+           - force directions at both ends.
+        4. Update each muscle's callback.
+        5. Distribute the resulting forces and torques onto the rod.
         """
         activation_values = self.activation_function(time)
         (
@@ -900,52 +1453,123 @@ class RodVirtualMuscleGroupParallelConnection(NoForces):
             system.external_torques,
         )
 
-    @njit(cache=True)
-    def _apply_force_numba_1(
-        position_collection, director_collection, elem_idx, vectors_to_control_points
-    ):
-        element_positions = _node_to_element_position(position_collection)
-        director_transpose = _batch_matrix_transpose(director_collection)
-        vectors_to_control_points_world = _batch_matvec(
-            director_transpose[..., elem_idx], vectors_to_control_points
-        )
-        control_points = (
-            element_positions[..., elem_idx] + vectors_to_control_points_world
-        )
-        return (control_points, vectors_to_control_points_world, element_positions)
 
-    @njit(cache=True)
-    def _apply_force_numba_2(
-        current_force_magnitudes,
-        start_directions,
-        end_directions,
-        element_positions,
-        director_collection,
-        elem_idx,
-        vectors_to_control_points_world,
-        n_muscles,
-        start_idx,
-        end_idx,
-        external_forces,
-        external_torques,
-    ):
-        element_forces = np.zeros_like(element_positions)
-        for i in prange(n_muscles):
-            start = start_idx[i]
-            end = end_idx[i]
-            distribute_force(
-                elem_idx[start],
-                elem_idx[end - 1],
-                vectors_to_control_points_world[:, start],
-                vectors_to_control_points_world[:, end - 1],
-                current_force_magnitudes[i],
-                start_directions[:, i],
-                end_directions[:, i],
-                element_forces,
-                director_collection,
-                external_torques,
-            )
-        _elements_to_nodes_inplace(element_forces, external_forces)
+@njit(cache=True)
+def _apply_force_numba_1(
+    position_collection, director_collection, elem_idx, vectors_to_control_points
+):
+    """
+    Compute world-space control point locations.
+
+    Parameters
+    ----------
+    position_collection : (3, n_nodes) ndarray
+        Rod node positions.
+
+    director_collection : (3, 3, n_elements) ndarray
+        Rod directors.
+
+    elem_idx : (n_control_points,) ndarray
+        Flattened element indices corresponding to every control point.
+
+    vectors_to_control_points : (3, n_control_points) ndarray
+        Local offsets from each element center to its control point.
+
+    Returns
+    -------
+    control_points : (3, n_control_points) ndarray
+        World-space muscle control point positions.
+
+    vectors_to_control_points_world : (3, n_control_points) ndarray
+        Offset vectors expressed in the world frame.
+
+    element_positions : (3, n_elements) ndarray
+        Element center positions.
+    """
+    element_positions = _node_to_element_position(position_collection)
+    director_transpose = _batch_matrix_transpose(director_collection)
+    vectors_to_control_points_world = _batch_matvec(
+        director_transpose[..., elem_idx], vectors_to_control_points
+    )
+    control_points = element_positions[..., elem_idx] + vectors_to_control_points_world
+    return (control_points, vectors_to_control_points_world, element_positions)
+
+
+@njit(cache=True)
+def _apply_force_numba_2(
+    current_force_magnitudes,
+    start_directions,
+    end_directions,
+    element_positions,
+    director_collection,
+    elem_idx,
+    vectors_to_control_points_world,
+    n_muscles,
+    start_idx,
+    end_idx,
+    external_forces,
+    external_torques,
+):
+    """
+    Distribute muscle forces to the rod.
+
+    Each muscle contributes a tensile force at its first and last control
+    points together with the corresponding moments generated by the offset
+    between the control point and the element center.
+
+    Parameters
+    ----------
+    current_force_magnitudes : (n_muscles,) ndarray
+        Tensile force generated by each muscle.
+
+    start_directions : (3, n_muscles) ndarray
+        Force directions at the first control point of each muscle.
+
+    end_directions : (3, n_muscles) ndarray
+        Force directions at the last control point of each muscle.
+
+    element_positions : (3, n_elements) ndarray
+        Rod element center positions.
+
+    director_collection : (3, 3, n_elements) ndarray
+        Rod directors.
+
+    elem_idx : ndarray
+        Flattened element indices for all control points.
+
+    vectors_to_control_points_world : ndarray
+        World-space torque arms for all control points.
+
+    n_muscles : int
+        Number of muscles.
+
+    start_idx, end_idx : (n_muscles,) ndarray
+        Indices into the flattened control-point arrays defining the
+        control points belonging to each muscle.
+
+    external_forces : (3, n_nodes) ndarray
+        Node forces to be updated in-place.
+
+    external_torques : (3, n_elements) ndarray
+        Element torques to be updated in-place.
+    """
+    element_forces = np.zeros_like(element_positions)
+    for i in prange(n_muscles):
+        start = start_idx[i]
+        end = end_idx[i]
+        distribute_force(
+            elem_idx[start],
+            elem_idx[end - 1],
+            vectors_to_control_points_world[:, start],
+            vectors_to_control_points_world[:, end - 1],
+            current_force_magnitudes[i],
+            start_directions[:, i],
+            end_directions[:, i],
+            element_forces,
+            director_collection,
+            external_torques,
+        )
+    _elements_to_nodes_inplace(element_forces, external_forces)
 
 
 @njit(cache=True)
@@ -961,6 +1585,47 @@ def distribute_force(
     director_collection,
     external_torques,
 ):
+    """
+    Apply the endpoint forces of a single virtual muscle.
+
+    The muscle is modeled as applying equal tensile forces at its first and
+    last control points. Because the control points may be offset from the rod
+    centerline, corresponding torques are generated using
+
+    ``tau = r × F``.
+
+    Parameters
+    ----------
+    start_elem : int
+        Element index of the first control point.
+
+    end_elem : int
+        Element index of the last control point.
+
+    start_torque_arm : (3,) ndarray
+        World-space vector from the start element center to its control point.
+
+    end_torque_arm : (3,) ndarray
+        World-space vector from the end element center to its control point.
+
+    current_force_magnitude : float
+        Muscle tensile force magnitude.
+
+    start_direction : (3,) ndarray
+        Unit force direction at the first control point.
+
+    end_direction : (3,) ndarray
+        Unit force direction at the last control point.
+
+    element_forces : (3, n_elements) ndarray
+        Element forces accumulated in-place.
+
+    director_collection : (3, 3, n_elements) ndarray
+        Rod directors.
+
+    external_torques : (3, n_elements) ndarray
+        Element torques accumulated in-place.
+    """
     start_force = current_force_magnitude * start_direction
     end_force = current_force_magnitude * end_direction
     element_forces[..., start_elem] += start_force
