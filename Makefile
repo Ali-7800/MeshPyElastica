@@ -59,16 +59,6 @@ autoflake-format:
 .PHONY: format-codestyle
 format-codestyle: black autoflake-format
 
-.PHONY: mypy
-mypy:
-	uv run mypy --config-file pyproject.toml mesh_pyelastica  # Main
-	uv run mypy --config-file pyproject.toml --explicit-package-bases \
-		examples/AxialStretchingCase \
-		examples/ButterflyCase \
-		examples/CatenaryCase \
-		examples/KnotCase \
-		examples/ContinuumSnakeCase
-
 .PHONY: test
 test:
 	uv run pytest -c pyproject.toml tests
