@@ -97,19 +97,21 @@ if __name__ == "__main__":
     ramp_up_time = 0.1
     bending_sim.add_forcing_to(arm).using(
         RodVirtualMuscleParallelConnection,
-        vectors_to_control_points_from_rod_elements,
+        virtual_muscle=muscle,
+        vectors_to_control_points_from_rod_elements=vectors_to_control_points_from_rod_elements,
         start_element_connection_idx=0,
         end_element_connection_idx=n_elem - 1,
-        virtual_muscle=muscle,
         activation_function=lambda t: min(t / ramp_up_time, 1),
     )
 
     bending_sim.add_forcing_to(arm).using(
         RodVirtualMuscleParallelConnection,
-        np.zeros((n_elem, 1, 3)),
+        virtual_muscle=spine,
+        vectors_to_control_points_from_rod_elements=[
+            [np.zeros(3)] for i in range(n_elem)
+        ],
         start_element_connection_idx=0,
         end_element_connection_idx=n_elem - 1,
-        virtual_muscle=spine,
         activation_function=lambda t: 0,
     )
     # constrain arm base

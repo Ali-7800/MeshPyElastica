@@ -74,7 +74,9 @@ if __name__ == "__main__":
     )
     coiling_sim.add_forcing_to(arm).using(
         RodVirtualMuscleParallelConnection,
-        np.zeros((n_elem, 1, 3)),
+        vectors_to_control_points_from_rod_elements=[
+            [np.zeros(3)] for elem in range(n_elem)
+        ],
         start_element_connection_idx=0,
         end_element_connection_idx=n_elem - 1,
         virtual_muscle=spine,
@@ -119,7 +121,7 @@ if __name__ == "__main__":
         twisting_muscle_callbacks.append(muscle.callback_dict)
         coiling_sim.add_forcing_to(arm).using(
             RodVirtualMuscleParallelConnection,
-            vectors_to_control_points_from_rod_elements,
+            vectors_to_control_points_from_rod_elements=vectors_to_control_points_from_rod_elements,
             start_element_connection_idx=0,
             end_element_connection_idx=n_elem - 1,
             virtual_muscle=muscle,
@@ -164,7 +166,7 @@ if __name__ == "__main__":
 
     coiling_sim.add_forcing_to(arm).using(
         RodVirtualMuscleParallelConnection,
-        vectors_to_control_points_from_rod_elements_right,
+        vectors_to_control_points_from_rod_elements=vectors_to_control_points_from_rod_elements_right,
         start_element_connection_idx=0,
         end_element_connection_idx=n_elem - 1,
         virtual_muscle=right_bending_muscle,
@@ -172,7 +174,7 @@ if __name__ == "__main__":
     )
     coiling_sim.add_forcing_to(arm).using(
         RodVirtualMuscleParallelConnection,
-        vectors_to_control_points_from_rod_elements_left,
+        vectors_to_control_points_from_rod_elements=vectors_to_control_points_from_rod_elements_left,
         start_element_connection_idx=0,
         end_element_connection_idx=n_elem - 1,
         virtual_muscle=left_bending_muscle,

@@ -74,7 +74,9 @@ if __name__ == "__main__":
     )
     twisting_sim.add_forcing_to(arm).using(
         RodVirtualMuscleParallelConnection,
-        np.zeros((n_elem, 1, 3)),
+        vectors_to_control_points_from_rod_elements=[
+            [np.zeros(3)] for elem in range(n_elem)
+        ],
         start_element_connection_idx=0,
         end_element_connection_idx=n_elem - 1,
         virtual_muscle=spine,
@@ -119,7 +121,7 @@ if __name__ == "__main__":
         muscle_callbacks.append(muscle.callback_dict)
         twisting_sim.add_forcing_to(arm).using(
             RodVirtualMuscleParallelConnection,
-            vectors_to_control_points_from_rod_elements,
+            vectors_to_control_points_from_rod_elements=vectors_to_control_points_from_rod_elements,
             start_element_connection_idx=0,
             end_element_connection_idx=n_elem - 1,
             virtual_muscle=muscle,
