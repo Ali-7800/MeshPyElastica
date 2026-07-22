@@ -56,6 +56,8 @@ from mesh_pyelastica.virtual_muscles import (
     RigidBodyVirtualMuscleForcing,
     RigidBodyRigidBodyVirtualMuscleConnection,
     RodVirtualMuscleParallelConnection,
+    MultiRigidBodyVirtualMuscleInteraction,
+    RodVirtualMuscleGroupParallelConnection,
 )
 from mesh_pyelastica.multi_body_interaction import Interactions
 from mesh_pyelastica.interaction import NoInteraction
