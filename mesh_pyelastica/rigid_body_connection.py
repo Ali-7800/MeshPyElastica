@@ -481,9 +481,11 @@ class RigidBodyRigidBodyHingeJoint(RigidBodyRigidBodyFreeJoint, HingeJoint):
         )
 
     def apply_torques(self, system_one, index_one, system_two, index_two, time):
-        HingeJoint.apply_forces(
-            self, system_one, index_one, system_two, index_two, time
-        )
+        # apply_forces decides whether the joint is broken
+        if self.unbroken:
+            HingeJoint.apply_torques(
+                self, system_one, index_one, system_two, index_two, time
+            )
 
 
 class RigidBodyRigidBodyFixedJoint(RigidBodyRigidBodyFreeJoint, FixedJoint):
