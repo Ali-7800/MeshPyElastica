@@ -68,7 +68,7 @@ class Geometry:
         self.vertices = self.mesh.points.T
         self.face_indices_calculation(
             self.mesh.faces,
-            self.mesh.n_faces_strict,
+            len(self.mesh.regular_faces),
         )
         try:
             self.vertex_normals = self.mesh.active_normals.T

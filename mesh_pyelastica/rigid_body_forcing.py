@@ -103,7 +103,10 @@ class RigidBodyPointSpring(NoForces):
         damping_force = nu * relative_velocity
         total_force = elastic_force + damping_force
         external_forces[..., 0] += total_force
-        external_torques[..., 0] += np.cross(vector_to_point_world, total_force)  # rxF
+        # rxF, in the body frame like all torques in PyElastica
+        external_torques[..., 0] += director @ np.cross(
+            vector_to_point_world, total_force
+        )
 
 
 class RigidBodyPointForce(NoForces):
@@ -179,6 +182,7 @@ class RigidBodyPointForce(NoForces):
         vector_to_point_world = director.T @ vector_to_point_from_CoM
         current_force = min(time / ramp_up_time, 1) * force
         external_forces[..., 0] += current_force
-        external_torques[..., 0] += np.cross(
+        # rxF, in the body frame like all torques in PyElastica
+        external_torques[..., 0] += director @ np.cross(
             vector_to_point_world, current_force
-        )  # rxF
+        )
