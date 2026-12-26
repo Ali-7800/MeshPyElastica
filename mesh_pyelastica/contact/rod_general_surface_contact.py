@@ -410,7 +410,7 @@ class RodGeneralSurfaceContact(NoContact, SDFCoordinateTransform):
         # force on the element. Thus lets set plane response force to 0.0 for the no contact points.
         plane_response_force_contacts[..., no_intersection_idx] = 0.0
 
-        plane_response_forces = np.zeros_like(external_forces)
+        plane_response_forces = np.zeros_like(element_position)
         for i in range(len(position_idx_array)):
             plane_response_forces[
                 :, position_idx_array[i]
