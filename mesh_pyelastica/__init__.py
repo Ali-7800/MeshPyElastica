@@ -61,10 +61,30 @@ from mesh_pyelastica.virtual_muscles import (
 )
 from mesh_pyelastica.multi_body_interaction import Interactions
 from mesh_pyelastica.interaction import NoInteraction
-from mesh_pyelastica.render import (
-    SceneRod,
-    SceneSphere,
-    SceneCylinder,
-    SceneStaticMesh,
-    SceneDynamicMesh,
-)
+
+try:
+    from mesh_pyelastica.render import (
+        SceneRod,
+        SceneSphere,
+        SceneCylinder,
+        SceneStaticMesh,
+        SceneDynamicMesh,
+    )
+except ImportError as error:
+    # Only rendering needs SVT, so the rest works without it.
+    if error.name != "svt":
+        raise
+
+    def __getattr__(name):
+        if name in (
+            "SceneRod",
+            "SceneSphere",
+            "SceneCylinder",
+            "SceneStaticMesh",
+            "SceneDynamicMesh",
+        ):
+            raise ImportError(
+                f"{name} needs SVT, which is not installed. "
+                "See Installation in the README of MeshPyElastica."
+            )
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

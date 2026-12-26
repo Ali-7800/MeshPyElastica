@@ -26,10 +26,14 @@ dependencies = [
     "pyelastica>=1.0",
     "numpy",
     "numba",
-    "pyvista>=0.47.1,<0.48",
-    "vtk<9.4.0",
-    "svt",
+    "pyvista>=0.47.1",
     "scikit-image",
+    "dill",
+]
+
+[project.optional-dependencies]
+render = [
+    "svt",
 ]
 
 [dependency-groups]

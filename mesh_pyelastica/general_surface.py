@@ -39,14 +39,14 @@ class GeneralSurface(StaticSystemProtocol, Geometry):
     def _mesh_surface_init(self):
         self.scale = self.scale_calculation(self.mesh.bounds)
         self.faces, self.n_faces = self.face_calculation(
-            self.mesh.faces, self.mesh.points, self.mesh.n_faces_strict
+            self.mesh.faces, self.mesh.points, len(self.mesh.regular_faces)
         )
         self.face_centers = self.face_center_calculation(self.faces, self.n_faces)
         self.face_normals = self.face_normal_calculation(
             self.mesh.faces,
             self.mesh.face_normals,
             self.n_faces,
-            self.mesh.n_faces_strict,
+            len(self.mesh.regular_faces),
         )
         for face in range(self.n_faces):
             assert_allclose(

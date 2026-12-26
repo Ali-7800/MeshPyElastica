@@ -49,4 +49,15 @@ class TestMesh:
                 [3, 1, 7, 5, 1, 4, 5, 2, 4, 3, 2, 7],
             ]
         )
-        assert_allclose(mock_geometry.face_indices, calculated_face_indices)
+        assert_allclose(
+            self.from_smallest_index(mock_geometry.face_indices),
+            self.from_smallest_index(calculated_face_indices),
+        )
+
+    @staticmethod
+    def from_smallest_index(face_indices):
+        """
+        This function starts each triangle at its smallest index and keeps its orientation,
+        because the vertex a triangle starts from depends on the version of VTK.
+        """
+        return np.array([np.roll(face, -np.argmin(face)) for face in face_indices.T]).T

@@ -62,10 +62,12 @@ Clone the repository and install all dependencies:
 ```bash
 git clone https://github.com/Ali-7800/MeshPyElastica.git
 cd MeshPyElastica
-uv sync
+uv sync --extra render
 ```
 
-This creates a local `.venv` managed by **uv** and installs MeshPyElastica together with all required dependencies.
+This creates a local `.venv` managed by **uv** and installs MeshPyElastica together with all required dependencies, and SVT for rendering the examples. Leave out `--extra render` to install without SVT. The simulations then work, but the `Scene` classes, such as `SceneRod`, can't be used.
+
+> Install SVT from its repository, as above. The package named `svt` on PyPI is a different project.
 
 Run scripts using:
 
