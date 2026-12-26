@@ -628,7 +628,7 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(RodGeneralSurfaceContact):
 
     def _SDF_anisotropic_friction(self, system_one, system_two, time):
         self.SDF_anisotropic_friction(
-            self.plane_response_force_mag,
+            self.surface_response_force_mag,
             self.no_contact_idx,
             self.element_velocity,
             self.normals_on_elements,
@@ -742,9 +742,6 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(RodGeneralSurfaceContact):
         velocity_along_rolling_direction = _batch_dot(
             element_velocity_contacts, rolling_direction
         )
-        velocity_sign_along_rolling_direction = np.sign(
-            velocity_along_rolling_direction
-        )
 
         directors_transpose_contacts = _batch_matrix_transpose(
             director_collection_contacts
@@ -842,7 +839,7 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(RodGeneralSurfaceContact):
         static_friction_force_along_axial_direction_contacts[
             ..., no_penetration_idx
         ] = 0.0
-        kinetic_friction_force_along_rolling_direction_contacts[
+        static_friction_force_along_axial_direction_contacts[
             ..., no_intersection_idx
         ] = 0.0
 
@@ -869,17 +866,22 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(RodGeneralSurfaceContact):
         )
         # noslip_force_sign = np.sign(noslip_force)
 
-        static_friction_force_along_rolling_direction_contacts = (
+        # friction = min(mu N, gamma v), against the slip velocity of the contact point
+        static_friction_force_along_rolling_direction_contacts = -(
             np.minimum(
-                np.fabs(gamma * velocity_along_rolling_direction), max_friction_force
+                np.fabs(gamma * slip_velocity_mag_along_rolling_direction),
+                max_friction_force,
             )
-            * velocity_sign_along_rolling_direction
+            * np.sign(slip_velocity_mag_along_rolling_direction)
             * rolling_direction
         )
         # If rod element does not have any contact with plane, plane cannot apply friction
         # force on the element. Thus lets set plane static friction force to 0.0 for the no contact points.
         static_friction_force_along_rolling_direction_contacts[
             ..., no_penetration_idx
+        ] = 0.0
+        static_friction_force_along_rolling_direction_contacts[
+            ..., no_intersection_idx
         ] = 0.0
 
         static_rolling_torque_contacts = _batch_matvec(
@@ -1010,9 +1012,6 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(RodGeneralSurfaceContact):
         velocity_along_rolling_direction = _batch_dot(
             element_velocity, rolling_direction
         )
-        velocity_sign_along_rolling_direction = np.sign(
-            velocity_along_rolling_direction
-        )
 
         directors_transpose = _batch_matrix_transpose(director_collection)
 
@@ -1082,7 +1081,7 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(RodGeneralSurfaceContact):
             slip_function_along_axial_direction * static_mu * plane_response_force_mag
         )
         # friction = min(mu N, gamma v)
-        static_friction_force_along_axial_direction_contacts = -(
+        static_friction_force_along_axial_direction = -(
             np.minimum(
                 np.fabs(gamma * velocity_along_axial_direction), max_friction_force
             )
@@ -1091,7 +1090,7 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(RodGeneralSurfaceContact):
         )
         # If rod element does not have any contact with plane, plane cannot apply friction
         # force on the element. Thus lets set static friction force to 0.0 for the no contact points.
-        static_friction_force_along_axial_direction_contacts[..., no_contact_idx] = 0.0
+        static_friction_force_along_axial_direction[..., no_contact_idx] = 0.0
 
         # now rolling static friction
         # there is some normal, tangent and rolling directions inconsitency from Elastica
@@ -1116,34 +1115,23 @@ class RodGeneralSurfaceContactWithAnisotropicFriction(RodGeneralSurfaceContact):
         )
         # noslip_force_sign = np.sign(noslip_force)
 
-        static_friction_force_along_rolling_direction_contacts = (
+        # friction = min(mu N, gamma v), against the slip velocity of the contact point
+        static_friction_force_along_rolling_direction = -(
             np.minimum(
-                np.fabs(gamma * velocity_along_rolling_direction), max_friction_force
+                np.fabs(gamma * slip_velocity_mag_along_rolling_direction),
+                max_friction_force,
             )
-            * velocity_sign_along_rolling_direction
+            * np.sign(slip_velocity_mag_along_rolling_direction)
             * rolling_direction
         )
         # If rod element does not have any contact with plane, plane cannot apply friction
         # force on the element. Thus lets set plane static friction force to 0.0 for the no contact points.
-        static_friction_force_along_rolling_direction_contacts[..., no_contact_idx] = (
-            0.0
+        static_friction_force_along_rolling_direction[..., no_contact_idx] = 0.0
+
+        static_rolling_torque = _batch_matvec(
+            director_collection,
+            _batch_cross(torque_arm, static_friction_force_along_rolling_direction),
         )
-
-        # static_rolling_torque_contacts = _batch_matvec(
-        #     director_collection,
-        #     _batch_cross(
-        #         torque_arm, static_friction_force_along_rolling_direction_contacts
-        #     ),
-        # )
-
-        # add up contribution from all contacts
-
-        kinetic_friction_force_along_axial_direction = np.zeros_like(element_velocity)
-        kinetic_friction_force_along_rolling_direction = np.zeros_like(element_velocity)
-        kinetic_rolling_torque = np.zeros_like(element_velocity)
-        static_friction_force_along_axial_direction = np.zeros_like(element_velocity)
-        static_friction_force_along_rolling_direction = np.zeros_like(element_velocity)
-        static_rolling_torque = np.zeros_like(element_velocity)
 
         # apply all forces and torques
         _elements_to_nodes_inplace(
