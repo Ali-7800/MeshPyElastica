@@ -1115,26 +1115,9 @@ class RodVirtualMuscleParallelConnection(NoForces):
             raise ValueError("end_element_connection_idx must be non negative")
         self.end_element_connection_idx = end_element_connection_idx
 
-        if not isinstance(vectors_to_control_points_from_rod_elements, list):
-            raise TypeError(
-                "vectors_to_control_points_from_rod_elements must be a list"
-            )
-        for element in vectors_to_control_points_from_rod_elements:
-            if not isinstance(element, list):
-                raise TypeError(
-                    "every element in vectors_to_control_points_from_rod_elements must be a list"
-                )
-            for control_point in vectors_to_control_points_from_rod_elements:
-                if not isinstance(control_point, np.ndarray):
-                    raise TypeError(
-                        "every vector to control point in every list in vectors_to_control_points_from_rod_elements"
-                        " must be a numpy array"
-                    )
-                if not control_point.shape == (3,):
-                    raise ValueError(
-                        "every vector to control point in every list in vectors_to_control_points_from_rod_elements"
-                        " must have shape (3,)"
-                    )
+        _check_control_points_of_rod_elements(
+            vectors_to_control_points_from_rod_elements
+        )
         self.vectors_to_control_points_from_rod_elements = (
             vectors_to_control_points_from_rod_elements
         )
@@ -1322,23 +1305,7 @@ class RodVirtualMuscleGroupParallelConnection(NoForces):
         if len(elem_idx) != self.n_muscles:
             raise ValueError("elem_idx must have the same length as muscles")
 
-        for idx in elem_idx:
-            if not isinstance(idx, np.ndarray):
-                raise TypeError("every element in elem_idx must be a numpy array")
-            if idx.ndim != 1:
-                raise ValueError(
-                    "every element in elem_idx must be a one-dimensional array"
-                )
-            if len(idx) == 0:
-                raise ValueError(
-                    "every element in elem_idx must contain at least one element index"
-                )
-            if not np.issubdtype(idx.dtype, np.integer):
-                raise TypeError(
-                    "every element in elem_idx must contain integer indices"
-                )
-            if np.any(idx < 0):
-                raise ValueError("element indices must be non-negative")
+        _check_element_indices(elem_idx)
 
         if not isinstance(vectors_to_control_points, list):
             raise TypeError("vectors_to_control_points must be a list")
@@ -1347,23 +1314,7 @@ class RodVirtualMuscleGroupParallelConnection(NoForces):
                 "vectors_to_control_points must have the same length as muscles"
             )
 
-        for i, vectors in enumerate(vectors_to_control_points):
-            if not isinstance(vectors, np.ndarray):
-                raise TypeError(
-                    "every element in vectors_to_control_points must be a numpy array"
-                )
-            if vectors.ndim != 2:
-                raise ValueError(
-                    "every element in vectors_to_control_points must be a two-dimensional array"
-                )
-            if vectors.shape[0] != 3:
-                raise ValueError(
-                    "every element in vectors_to_control_points must have shape (3, N)"
-                )
-            if vectors.shape[1] != len(elem_idx[i]):
-                raise ValueError(
-                    "each vectors_to_control_points array must have one control point for every corresponding element index"
-                )
+        _check_control_points(vectors_to_control_points, elem_idx)
 
         if not callable(activation_function):
             raise TypeError("activation_function must be callable")
@@ -1636,3 +1587,65 @@ def distribute_force(
     external_torques[..., end_elem] += director_collection[..., end_elem] @ np.cross(
         end_torque_arm, end_force
     )
+
+
+def _check_control_points_of_rod_elements(vectors_to_control_points_from_rod_elements):
+    """Raise an error unless this is a list with a list of vectors for each element."""
+    if not isinstance(vectors_to_control_points_from_rod_elements, list):
+        raise TypeError("vectors_to_control_points_from_rod_elements must be a list")
+    for element in vectors_to_control_points_from_rod_elements:
+        if not isinstance(element, list):
+            raise TypeError(
+                "every element in vectors_to_control_points_from_rod_elements must be a list"
+            )
+        for control_point in element:
+            if not isinstance(control_point, np.ndarray):
+                raise TypeError(
+                    "every vector to control point in every list in vectors_to_control_points_from_rod_elements"
+                    " must be a numpy array"
+                )
+            if not control_point.shape == (3,):
+                raise ValueError(
+                    "every vector to control point in every list in vectors_to_control_points_from_rod_elements"
+                    " must have shape (3,)"
+                )
+
+
+def _check_element_indices(elem_idx):
+    """Raise an error unless every muscle has a 1D array of element indices."""
+    for idx in elem_idx:
+        if not isinstance(idx, np.ndarray):
+            raise TypeError("every element in elem_idx must be a numpy array")
+        if idx.ndim != 1:
+            raise ValueError(
+                "every element in elem_idx must be a one-dimensional array"
+            )
+        if len(idx) == 0:
+            raise ValueError(
+                "every element in elem_idx must contain at least one element index"
+            )
+        if not np.issubdtype(idx.dtype, np.integer):
+            raise TypeError("every element in elem_idx must contain integer indices")
+        if np.any(idx < 0):
+            raise ValueError("element indices must be non-negative")
+
+
+def _check_control_points(vectors_to_control_points, elem_idx):
+    """Raise an error unless every muscle has a (3, N) array for its N elements."""
+    for i, vectors in enumerate(vectors_to_control_points):
+        if not isinstance(vectors, np.ndarray):
+            raise TypeError(
+                "every element in vectors_to_control_points must be a numpy array"
+            )
+        if vectors.ndim != 2:
+            raise ValueError(
+                "every element in vectors_to_control_points must be a two-dimensional array"
+            )
+        if vectors.shape[0] != 3:
+            raise ValueError(
+                "every element in vectors_to_control_points must have shape (3, N)"
+            )
+        if vectors.shape[1] != len(elem_idx[i]):
+            raise ValueError(
+                "each vectors_to_control_points array must have one control point for every corresponding element index"
+            )
