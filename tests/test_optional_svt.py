@@ -1,28 +1,30 @@
 __doc__ = """ Test that MeshPyElastica works without SVT, which only rendering needs """
 
-import subprocess
+import importlib
 import sys
 
-# None in sys.modules makes Python act as if the package is not installed
-WITHOUT_SVT = "import sys; sys.modules['svt'] = None; "
+import pytest
+import pyvista as pv
 
 
-def run_without_svt(code):
-    return subprocess.run(
-        [sys.executable, "-c", WITHOUT_SVT + code], capture_output=True, text=True
-    )
+@pytest.fixture
+def package_without_svt(monkeypatch):
+    """
+    This fixture imports MeshPyElastica anew, as if SVT is not installed.
+    """
+    for name in list(sys.modules):
+        if name.split(".")[0] in ("mesh_pyelastica", "svt"):
+            monkeypatch.delitem(sys.modules, name)
+    monkeypatch.setitem(sys.modules, "svt", None)
+    return importlib.import_module("mesh_pyelastica")
 
 
-def test_import_without_svt():
-    result = run_without_svt(
-        "import mesh_pyelastica, pyvista; "
-        "mesh_pyelastica.Geometry(mesh=pyvista.Cube()); "
-        "assert not hasattr(mesh_pyelastica, 'unknown')"
-    )
-    assert result.returncode == 0, result.stderr
+def test_import_without_svt(package_without_svt):
+    geometry = package_without_svt.Geometry(mesh=pv.Cube())
+    assert geometry.n_faces == 12
+    assert not hasattr(package_without_svt, "unknown")
 
 
-def test_scene_classes_say_that_svt_is_missing():
-    result = run_without_svt("from mesh_pyelastica import SceneRod")
-    assert result.returncode != 0
-    assert "SceneRod needs SVT, which is not installed" in result.stderr
+def test_scene_classes_say_that_svt_is_missing(package_without_svt):
+    with pytest.raises(ImportError, match="SceneRod needs SVT, which is not installed"):
+        package_without_svt.SceneRod
