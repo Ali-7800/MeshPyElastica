@@ -1,5 +1,7 @@
 __doc__ = """General Rigid Body class defined using Pyvista mesh or SDF. This class inherits from both Geometry and RigidBodyBase. It computes the necessary properties for rigid body dynamics based on the provided mesh or SDF. The class also includes methods to update the positions and normals of the faces and vertices based on the current state of the rigid body."""
 
+import warnings
+
 import numpy as np
 from elastica.rigidbody.rigid_body_base import RigidBodyBase
 from mesh_pyelastica.geometry import Geometry
@@ -103,49 +105,73 @@ class GeneralRigidBody(Geometry, RigidBodyBase, _RigidRodSymplecticStepperMixin)
 
     @staticmethod
     def mass_properties_from_mesh(mesh, density):
-        mesh = mesh.triangulate()
+        """
+        This function computes the volume, mass, center of mass and mass second moment
+        of inertia (about the center of mass) of a solid of uniform density, given its
+        surface mesh. They are exact for the mesh, which has to be closed.
 
-        faces = mesh.faces.reshape(-1, 4)[:, 1:]
-        pts = mesh.points
+        The solid is the sum of the tetrahedra between the origin and each face. The
+        volume of a tetrahedron is negative if the origin is on the outside of its face,
+        so that the parts of a concave solid that are counted twice cancel out.
+        """
+        # All faces have to point outward for the signs to be right
+        mesh = (
+            mesh.triangulate()
+            .clean(lines_to_points=False, polys_to_lines=False)
+            .compute_normals(
+                cell_normals=True,
+                point_normals=False,
+                split_vertices=False,
+                consistent_normals=True,
+                auto_orient_normals=True,
+            )
+        )
+        # (n_faces, 3 vertices, 3 coordinates)
+        triangles = mesh.points[mesh.regular_faces].astype(np.float64)
+        # Start from the middle of the mesh, to keep accuracy if it is far from the origin
+        middle = triangles.mean(axis=(0, 1))
+        triangles -= middle
 
-        volume = mesh.volume
-        com = np.zeros(3)
-        inertia = np.zeros((3, 3))
-
-        for f in faces:
-
-            p0, p1, p2 = pts[f]
-
-            cross = np.cross(p1, p2)
-            vol = abs(np.dot(p0, cross)) / 6.0
-
-            centroid = (p0 + p1 + p2) / 4.0
-            com += vol * centroid
-
-        com /= volume
-
-        # shift points to COM
-        for f in faces:
-
-            p0, p1, p2 = pts[f] - com
-
-            cross = np.cross(p1, p2)
-            vol = abs(np.dot(p0, cross)) / 6.0
-            m = density * vol
-
-            centroid = (p0 + p1 + p2) / 4.0
-            x, y, z = centroid
-
-            inertia_component = m * np.array(
-                [
-                    [y * y + z * z, -x * y, -x * z],
-                    [-x * y, x * x + z * z, -y * z],
-                    [-x * z, -y * z, x * x + y * y],
-                ]
+        area_vectors = 0.5 * np.cross(
+            triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]
+        )
+        total_area = np.linalg.norm(area_vectors, axis=1).sum()
+        # The area vectors of a closed surface add up to zero
+        if np.linalg.norm(area_vectors.sum(axis=0)) > 1e-3 * total_area:
+            warnings.warn(
+                "The mesh is not closed, so its mass, center of mass and moment of "
+                "inertia are not reliable.",
+                stacklevel=2,
             )
 
-            inertia += inertia_component
+        tetrahedra_volumes = (
+            np.einsum(
+                "ij,ij->i", triangles[:, 0], np.cross(triangles[:, 1], triangles[:, 2])
+            )
+            / 6.0
+        )
+        volume = tetrahedra_volumes.sum()
+        if not volume > 1e-12 * total_area**1.5:
+            raise ValueError("A rigid body needs a mesh that encloses a volume.")
+        com = tetrahedra_volumes @ triangles.sum(axis=1) / (4.0 * volume)
 
+        # Second moment of volume about the center of mass, which for a tetrahedron with
+        # one vertex there is V / 20 * (sum of x_i x_i^T + (sum of x_i) (sum of x_i)^T)
+        triangles -= com
+        tetrahedra_volumes = (
+            np.einsum(
+                "ij,ij->i", triangles[:, 0], np.cross(triangles[:, 1], triangles[:, 2])
+            )
+            / 6.0
+        )
+        vertex_sums = triangles.sum(axis=1)
+        second_moment = (
+            np.einsum("i,ijk,ijl->kl", tetrahedra_volumes, triangles, triangles)
+            + np.einsum("i,ik,il->kl", tetrahedra_volumes, vertex_sums, vertex_sums)
+        ) / 20.0
+        inertia = density * (np.trace(second_moment) * np.eye(3) - second_moment)
+
+        com += middle
         mass = density * volume
 
         return volume, mass, com.reshape((3, 1)), inertia
