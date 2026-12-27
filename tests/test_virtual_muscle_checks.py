@@ -1,5 +1,6 @@
 __doc__ = """ Test the argument checks of virtual muscles along a rod """
 
+import elastica as ea
 import numpy as np
 import pytest
 from mesh_pyelastica import (
@@ -73,3 +74,67 @@ def test_group():
 def test_wrong_group(indices, vectors, error, message):
     with pytest.raises(error, match=message):
         group(indices, vectors)
+
+
+def bent_rod():
+    rod = ea.CosseratRod.straight_rod(
+        n_elements=6,
+        start=np.zeros(3),
+        direction=np.array([1.0, 0.0, 0.0]),
+        normal=np.array([0.0, 1.0, 0.0]),
+        base_length=1.0,
+        base_radius=0.05,
+        density=1000.0,
+        youngs_modulus=1e6,
+    )
+    rod.position_collection[1] = 0.2 * rod.position_collection[0] ** 2
+    angles = np.linspace(0.0, 0.4, 6)
+    for i, angle in enumerate(angles):
+        turn = np.array(
+            [
+                [np.cos(angle), np.sin(angle), 0.0],
+                [-np.sin(angle), np.cos(angle), 0.0],
+                [0.0, 0.0, 1.0],
+            ]
+        )
+        rod.director_collection[..., i] = rod.director_collection[..., i] @ turn
+    return rod
+
+
+def test_group_applies_the_forces_of_its_muscles():
+    offsets = [np.array([0.05, 0.0, 0.0]), np.array([-0.02, 0.03, 0.0])]
+    together, one_by_one = bent_rod(), bent_rod()
+    RodVirtualMuscleGroupParallelConnection(
+        [muscle(), muscle()],
+        [np.arange(6), np.arange(6)],
+        [np.tile(offset[:, None], 6) for offset in offsets],
+        lambda t: np.array([t, 0.5 * t]),
+    ).apply_forces(together, 0.8)
+    for offset, share in zip(offsets, (1.0, 0.5)):
+        RodVirtualMuscleParallelConnection(
+            muscle(), 0, 5, [[offset]] * 6, lambda t, share=share: share * t
+        ).apply_forces(one_by_one, 0.8)
+
+    assert np.abs(together.external_forces).max() > 0.01
+    assert np.abs(together.external_torques).max() > 0.001
+    np.testing.assert_allclose(
+        together.external_forces, one_by_one.external_forces, atol=1e-12
+    )
+    np.testing.assert_allclose(
+        together.external_torques, one_by_one.external_torques, atol=1e-12
+    )
+
+
+def test_group_pulls_at_the_ends_of_each_muscle():
+    rod = bent_rod()
+    RodVirtualMuscleGroupParallelConnection(
+        [muscle(), muscle()],
+        [np.array([0, 1, 2]), np.array([4, 5])],
+        [np.zeros((3, 3)), np.zeros((3, 2))],
+        lambda t: np.array([1.0, 0.0]),
+    ).apply_forces(rod, 0.0)
+    # The pulls on the last two elements cancel at the node between them
+    pulled = np.abs(rod.external_forces).max(axis=0) > 1e-9
+    assert pulled.tolist() == [True, True, True, True, True, False, True]
+    np.testing.assert_allclose(rod.external_forces.sum(axis=1), 0.0, atol=1e-12)
+    assert np.abs(rod.external_torques).max() < 1e-12

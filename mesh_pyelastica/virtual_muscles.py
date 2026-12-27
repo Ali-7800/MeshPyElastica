@@ -1365,7 +1365,7 @@ class RodVirtualMuscleGroupParallelConnection(NoForces):
             control_points,
             vectors_to_control_points_world,
             element_positions,
-        ) = self._apply_force_numba_1(
+        ) = _apply_force_numba_1(
             system.position_collection,
             system.director_collection,
             self.elem_idx,
@@ -1389,7 +1389,7 @@ class RodVirtualMuscleGroupParallelConnection(NoForces):
             self.muscles[i].update_callback(
                 time, current_muscle_length[i], control_points[:, start:end]
             )
-        self._apply_force_numba_2(
+        _apply_force_numba_2(
             current_force_magnitude,
             start_direction,
             end_direction,
