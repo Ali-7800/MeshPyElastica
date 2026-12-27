@@ -136,12 +136,16 @@ class RelativeLinearMotionLimits(FreeJoint):
         ].reshape((3, 1))
         translation_lower_bound_exceeded_idx = translation_lower_bound_difference < 0
         translation_upper_bound_exceeded_idx = translation_upper_bound_difference > 0
+        # An infinite bound is never exceeded. Multiplying its difference by zero
+        # would give nan, so the difference is cut off at zero instead.
         lower_bound_force = (
-            k * translation_lower_bound_difference + nu * relative_velocity
-        ) * translation_lower_bound_exceeded_idx
+            k * np.minimum(translation_lower_bound_difference, 0.0)
+            + nu * relative_velocity * translation_lower_bound_exceeded_idx
+        )
         upper_bound_force = (
-            k * translation_upper_bound_difference + nu * relative_velocity
-        ) * translation_upper_bound_exceeded_idx
+            k * np.maximum(translation_upper_bound_difference, 0.0)
+            + nu * relative_velocity * translation_upper_bound_exceeded_idx
+        )
         system_one_external_forces[..., index_one] += lower_bound_force
         system_two_external_forces[..., index_two] -= lower_bound_force
         system_one_external_forces[..., index_one] += upper_bound_force
@@ -251,7 +255,7 @@ class AbsoluteAngularMotionLimits(NoForces):
         angle_limits,
         constrained_director_idx,
     ):
-        self.kt = (kt,)
+        self.kt = kt
         self.nut = nut
         self.rest_directors = rest_directors
         self.N = self.rest_directors.shape[-1]
@@ -271,19 +275,22 @@ class AbsoluteAngularMotionLimits(NoForces):
             idx = self.constrained_director_idx[i]
             current_director = system.director_collection[..., idx]
             dev_rot = current_director.T @ self.rest_directors[..., i]
-            rot_vec = _inv_rotate(np.dstack([np.eye(3), dev_rot.T])).squeeze()
-            rot_vec_inertial_frame = current_director.T @ rot_vec
+            # dev_rot turns the rest frame to the current one in the inertial frame,
+            # so its rotation vector is in the inertial frame too.
+            rot_vec_inertial_frame = _inv_rotate(
+                np.dstack([np.eye(3), dev_rot.T])
+            ).squeeze()
             dev_omega = -(current_director.T) @ system.omega_collection[..., idx]
             angle_error = np.dot(rot_vec_inertial_frame, self.rotation_axes[..., i])
             omega_axis = np.dot(dev_omega, self.rotation_axes[..., i])
             if angle_error < self.angle_limits[0, i]:
                 torque_mag = (
-                    self.kt * (angle_error - self.angle_limits[0])
+                    self.kt * (angle_error - self.angle_limits[0, i])
                     - self.nut * omega_axis
                 )
             elif angle_error > self.angle_limits[1, i]:
                 torque_mag = (
-                    self.kt * (angle_error - self.angle_limits[1])
+                    self.kt * (angle_error - self.angle_limits[1, i])
                     - self.nut * omega_axis
                 )
             else:
