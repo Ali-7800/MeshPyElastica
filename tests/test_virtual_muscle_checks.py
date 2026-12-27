@@ -129,8 +129,8 @@ def test_group_pulls_at_the_ends_of_each_muscle():
     rod = bent_rod()
     RodVirtualMuscleGroupParallelConnection(
         [muscle(), muscle()],
-        [np.array([0, 1, 2]), np.array([4, 5])],
-        [np.zeros((3, 3)), np.zeros((3, 2))],
+        [np.array([0, 2]), np.array([4, 5])],
+        [np.zeros((3, 2)), np.zeros((3, 2))],
         lambda t: np.array([1.0, 0.0]),
     ).apply_forces(rod, 0.0)
     # The pulls on the last two elements cancel at the node between them
