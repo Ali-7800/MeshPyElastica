@@ -1079,6 +1079,10 @@ class RodVirtualMuscleParallelConnection(NoForces):
         Contact constant assuming the muscle is in a cavity in the rod.
     cavity_radius: float
         Cavity radius assuming the muscle is in a cavity in the rod.
+    press_on_rod: bool
+        Whether the muscle also presses on the rod where its path bends, like a
+        tendon that slides in the rod without friction. Its forces and torques on
+        the rod then add up to zero. By default it only pulls at its two ends.
     """
 
     def __init__(
@@ -1090,6 +1094,7 @@ class RodVirtualMuscleParallelConnection(NoForces):
         activation_function: Callable,
         contact_k: np.float64 = np.float64(0),
         cavity_radius: np.float64 = np.float64(1),
+        press_on_rod: bool = False,
     ):
         """
         Parameters
@@ -1140,6 +1145,9 @@ class RodVirtualMuscleParallelConnection(NoForces):
         if cavity_radius <= 0:
             raise ValueError("cavity_radius must be a positive number")
         self.cavity_radius = cavity_radius
+        if not isinstance(press_on_rod, bool):
+            raise TypeError("press_on_rod must be True or False")
+        self.press_on_rod = press_on_rod
 
     def apply_forces(self, system, time):
         """
@@ -1209,6 +1217,27 @@ class RodVirtualMuscleParallelConnection(NoForces):
         ] @ np.cross(
             end_torque_arm, end_force
         )
+        if self.press_on_rod:
+            control_point_elements = np.concatenate(
+                [
+                    np.full(len(vectors), element_idx)
+                    for element_idx, vectors in enumerate(
+                        self.vectors_to_control_points_from_rod_elements,
+                        self.start_element_connection_idx,
+                    )
+                ]
+            )
+            _apply_pressing_forces(
+                np.array([current_force_magnitude], dtype=np.float64),
+                control_points,
+                element_positions,
+                system.director_collection,
+                control_point_elements,
+                np.array([0]),
+                np.array([control_points.shape[1]]),
+                system.external_forces,
+                system.external_torques,
+            )
         self.virtual_muscle.update_callback(time, current_muscle_length, control_points)
 
 
@@ -1263,6 +1292,12 @@ class RodVirtualMuscleGroupParallelConnection(NoForces):
         returning one activation value for every muscle in ``muscles``.
         The returned array must have length ``len(muscles)``.
 
+    press_on_rod : bool
+        Whether the muscles also press on the rod where their paths bend, like
+        tendons that slide in the rod without friction. The forces and torques of
+        each muscle on the rod then add up to zero. By default muscles only pull
+        at their first and last control points.
+
     Notes
     -----
     The ordering of
@@ -1287,6 +1322,7 @@ class RodVirtualMuscleGroupParallelConnection(NoForces):
         elem_idx,
         vectors_to_control_points,
         activation_function: Callable,
+        press_on_rod: bool = False,
     ):
         if not isinstance(muscles, list):
             raise TypeError("muscles must be a list of VirtualMuscle instances")
@@ -1334,6 +1370,9 @@ class RodVirtualMuscleGroupParallelConnection(NoForces):
 
         self.vectors_to_control_points = np.hstack(vectors_to_control_points)
         self.activation_function = activation_function
+        if not isinstance(press_on_rod, bool):
+            raise TypeError("press_on_rod must be True or False")
+        self.press_on_rod = press_on_rod
 
     def apply_forces(self, system, time):
         """
@@ -1403,6 +1442,84 @@ class RodVirtualMuscleGroupParallelConnection(NoForces):
             system.external_forces,
             system.external_torques,
         )
+        if self.press_on_rod:
+            _apply_pressing_forces(
+                current_force_magnitude,
+                control_points,
+                element_positions,
+                system.director_collection,
+                self.elem_idx,
+                self.start_idx,
+                self.end_idx,
+                system.external_forces,
+                system.external_torques,
+            )
+
+
+@njit(cache=True)
+def _apply_pressing_forces(
+    current_force_magnitudes,
+    control_points,
+    element_positions,
+    director_collection,
+    elem_idx,
+    start_idx,
+    end_idx,
+    external_forces,
+    external_torques,
+):
+    """
+    Press on the rod at the control points between the two ends of each muscle.
+
+    A muscle has the same tension along its whole path. At a control point it pulls
+    toward the next one and toward the previous one, so if the path is straight there
+    the two pulls cancel, and if it bends they add up to a force to the inside of the
+    bend. Together with the pulls at its ends, this is the force of a tendon that
+    slides without friction.
+
+    Parameters
+    ----------
+    current_force_magnitudes : (n_muscles,) ndarray
+        Tensile force generated by each muscle.
+
+    control_points : (3, n_control_points) ndarray
+        World-space muscle control point positions.
+
+    element_positions : (3, n_elements) ndarray
+        Rod element center positions.
+
+    director_collection : (3, 3, n_elements) ndarray
+        Rod directors.
+
+    elem_idx : (n_control_points,) ndarray
+        Element index of every control point.
+
+    start_idx, end_idx : (n_muscles,) ndarray
+        Indices into the control-point arrays defining the control points
+        belonging to each muscle.
+
+    external_forces : (3, n_nodes) ndarray
+        Node forces to be updated in-place.
+
+    external_torques : (3, n_elements) ndarray
+        Element torques to be updated in-place.
+    """
+    element_forces = np.zeros_like(element_positions)
+    for i in range(len(start_idx)):
+        for j in range(start_idx[i] + 1, end_idx[i] - 1):
+            from_previous, from_next = _compute_force_directions(
+                control_points[:, j - 1 : j + 2]
+            )
+            # These point from the neighbors to this control point
+            force = -current_force_magnitudes[i] * (from_previous + from_next)
+            elem = elem_idx[j]
+            element_forces[:, elem] += force
+            torque = np.cross(control_points[:, j] - element_positions[:, elem], force)
+            for k in range(3):
+                external_torques[k, elem] += (
+                    director_collection[k, :, elem] * torque
+                ).sum()
+    _elements_to_nodes_inplace(element_forces, external_forces)
 
 
 @njit(cache=True)
