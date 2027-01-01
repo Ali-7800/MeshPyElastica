@@ -27,6 +27,17 @@ from mesh_pyelastica.grid_integrator import grid_integrate
 from mesh_pyelastica.contact.general_rigid_body_rigid_body_contact import (
     GeneralRigidBodyRigidBodyContact,
 )
+from mesh_pyelastica.contact.sphere_cylinder_contact import (
+    SpherePlaneContact,
+    SphereSphereContact,
+    SphereCylinderContact,
+    SphereGeneralRigidBodyContact,
+    SphereGeneralSurfaceContact,
+    CylinderPlaneContactWithFriction,
+    CylinderCylinderContact,
+    CylinderGeneralRigidBodyContact,
+    CylinderGeneralSurfaceContact,
+)
 from mesh_pyelastica.motion_limits import (
     RelativeLinearMotionLimits,
     RelativeAngularMotionLimits,
